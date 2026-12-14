@@ -271,7 +271,7 @@ def ev(action, direction, outcome, role="SEEKER", **kw):
          "referralId": "3e9b7c1a-5d2f-4a8e-9b6c-1f0e2d3c4b5a",
          "transactionId": "b1f0c2d3-e4a5-4b6c-9d7e-8f9a0b1c2d3e", "messageId": "m-1",
          "seekerId": "hmis-a.example.org", "providerId": "hmis-b.example.org",
-         "observedAt": "2026-12-02T09:14:07Z", "adapter": "bap:hmis-a.example.org"}
+         "observedAt": "2026-12-02T09:14:07Z", "adapter": "bap:hmis-a.example.org:onix-hmis-a"}
     e.update(kw)
     return e
 

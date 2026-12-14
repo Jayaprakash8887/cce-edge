@@ -32,9 +32,11 @@ ONIX writes two records for each message: one for the request and one for the an
 | `audit.direction` | attribute | Only `request` records are used |
 | `http.response.status_code` | attribute | `outcome` |
 | `sender.id`, `receiver.id` | attributes | The served participant, and `direction` |
-| `parent_id` | attribute | `adapter`: `<role>:<subscriberId>` of the ONIX module that wrote the record. For operators |
+| `parent_id` | attribute | `adapter`: the ONIX process that wrote the record, as `<role>:<subscriberId>:<podName>` (section 7). For operators only (D-30) |
 | `checkSum` | attribute | `evidenceHash`: SHA-256 of the request body |
 | Scope name | `scope.name` | `Beckn_ONIX` marks an audit record |
+
+`timeUnixNano` and `http.response.status_code` are integers: a `fixed64` and an `intValue`. Over gRPC they arrive as numbers. The OTLP JSON encoding writes 64-bit integers as decimal strings, so the `POST /v1/logs` JSON reader takes both forms, as any OTLP JSON decoder does.
 
 ONIX writes a record for every request it handles, including one it refuses. A refused request's record carries the refusal status, such as `400` or `401`, and the body as it was received. Only a request whose body ONIX cannot read at all gets no record.
 
@@ -89,7 +91,7 @@ The hand-off event describes one hand-off message. It is a flat JSON object with
 | `reasonCode` | no | `contractAttributes.deviation.reasonCode.code` | |
 | `observedAt` | yes | `timeUnixNano` | RFC 3339, UTC |
 | `evidenceHash` | no | `checkSum` | `{ "algorithm": "SHA-256", "value": "<hex>" }` |
-| `adapter` | yes | `parent_id` | `<role>:<subscriberId>` |
+| `adapter` | yes | `parent_id` | Copied as is: `<role>:<subscriberId>:<podName>` of the ONIX process. With all modules in one process (D-22), `<role>` is that of the first module in ONIX's configuration, whichever module wrote the record, so nothing reads the role from it (D-30). `role` above comes from `context.bapId` and `context.bppId` |
 
 Example: [contracts/examples/handoff-cloudevent--on_status-accepted.json](contracts/examples/handoff-cloudevent--on_status-accepted.json).
 
@@ -157,7 +159,11 @@ ONIX needs the following for its Beckn modules (BAP and BPP). Where the Beckn mo
 
 2. The audit fields file, [`contracts/onix/audit-fields.yaml`](contracts/onix/audit-fields.yaml). In `selective` mode it lists exactly the paths section 4 reads, so records stay small. If the file is missing or invalid when ONIX starts, ONIX exports messages in full. The converter still works, because it reads only the fields it needs (section 3.3).
 
-3. `role` and `subscriberId` set on every module, so that `parent_id` is filled in.
+3. `role` and `subscriberId` set on every module, so that `parent_id` is filled in. ONIX v1.9.4 builds one `parent_id` for the whole process, from the first module that has both. It has no setting to choose another. When later modules have another role, it logs `Multiple distinct role:subscriberID pairs found in modules ... consider explicit parent_id config`. Under D-22 this warning is expected (D-30).
+
+4. `OTEL_EXPORTER_OTLP_LOGS_INSECURE=true` and `OTEL_EXPORTER_OTLP_INSECURE=true` in ONIX's environment. Without them, the export to the converter fails with `tls: first record does not look like a TLS handshake`. ONIX v1.9.4 asks its log exporter for a plaintext connection through a gRPC dial option. The exporter (`otlploggrpc` v0.22.0) adds its default TLS credentials after the caller's dial options, so TLS wins. The variables set the exporter's own plaintext option. The converter listens in plaintext, inside the installation's network only (CR-1). `otlpEndpoint` is `host:port`, without a scheme: ONIX refuses `http://...` (`too many colons in addr`).
+
+5. `POD_NAME` in ONIX's environment, set to a name operators recognise: the compose service name, or in Kubernetes the pod name (`metadata.name`, through the downward API). It is the last part of `parent_id`. Without it, ONIX uses the host name, which for a compose container is a random id.
 
 Before step 2 of the build order ([cce-edge-service.md](cce-edge-service.md) section 8), the team confirms on a running ONIX that:
 
