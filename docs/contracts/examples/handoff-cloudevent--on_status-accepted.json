@@ -27,6 +27,6 @@
       "algorithm": "SHA-256",
       "value": "4b2a19080706050403020100ffeeddccbbaa9988776655449f2c1d0b7a6e5f4c"
     },
-    "adapter": "bap:hmis-a.example.org"
+    "adapter": "bap:hmis-a.example.org:onix-hmis-a"
   }
 }
