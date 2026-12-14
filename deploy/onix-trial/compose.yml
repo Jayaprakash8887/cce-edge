@@ -13,10 +13,10 @@ x-onix: &onix
   image: fidedocker/onix-adapter:1.9.4
   command: ["./server", "--config=/app/config/onix.yaml"]
   restart: unless-stopped
-  environment:
-    # ONIX's OTLP exporter uses TLS by default, and otelsetup has no setting for it: without these
-    # the export to a plaintext receiver fails ("tls: first record does not look like a TLS
-    # handshake"). Found in the smoke run; see docs/reports/step-0-onix-trial.md.
+  environment: &onix-env
+    # ONIX asks its log exporter for plaintext through a gRPC dial option, which the exporter's
+    # default TLS overrides: without these the export to a plaintext receiver fails ("tls: first
+    # record does not look like a TLS handshake"). Finding F-1; beckn-cce-converter.md section 7.
     OTEL_EXPORTER_OTLP_INSECURE: "true"
     OTEL_EXPORTER_OTLP_LOGS_INSECURE: "true"
 
@@ -61,6 +61,9 @@ services:
 
   onix-a:
     <<: *onix
+    environment:
+      <<: *onix-env
+      POD_NAME: onix-a   # last part of parent_id (finding F-2)
     depends_on:
       render-a: { condition: service_completed_successfully }
       redis-a: { condition: service_healthy }
@@ -89,6 +92,9 @@ services:
 
   onix-b:
     <<: *onix
+    environment:
+      <<: *onix-env
+      POD_NAME: onix-b   # last part of parent_id (finding F-2)
     depends_on:
       render-b: { condition: service_completed_successfully }
       redis-b: { condition: service_healthy }

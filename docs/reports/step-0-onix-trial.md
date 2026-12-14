@@ -19,7 +19,7 @@ One ONIX process per facility with six modules and one subscriber id (D-22, D-24
 |---|---|
 | All six modules started, no configuration error in the log | Smoke run: yes. Six "Processor steps initialized" lines, `Server listening on :8080`, 24 local `HealthReferral` schemas preloaded, the Sygnal v0.9 document loaded (warning: schema type `file` is non-canonical, as on the deployed Sygnal adapters) |
 | `audit config loaded` in the log of each ONIX | Smoke run: yes |
-| `parent_id` names the module that wrote a record | Smoke run: **no**, see finding F-3 |
+| `parent_id` names the module that wrote a record | Smoke run: **no** (finding F-3). Accepted: `adapter` names the process (D-30) |
 | One registry record per facility serves the BAP, BPP and Sygnal modules | _pending_ |
 
 ## Checks
@@ -43,7 +43,7 @@ Facility A alone (`onix-a`, `redis-a`, `stub-a`, `otel-collector`), with generat
 | Item | Observed |
 |---|---|
 | Answer | `401` NACK `AUT_SIGNATURE_MISSING` |
-| Records | Two, both at `onix-a`, scope `Beckn_ONIX`: one `audit.direction` `request`, one `response`, each with `http.response.status_code` `"401"` |
+| Records | Two, both at `onix-a`, scope `Beckn_ONIX`: one `audit.direction` `request`, one `response`, each with `http.response.status_code` 401 (an `intValue`, which the collector's JSON file writes as `"401"`, see F-4) |
 | Request record's attributes | `audit.direction`, `http.response.status_code`, `sender.id` (the claimed `context.senderId`), `receiver.id`, `parent_id`, `checkSum`, and also `message_id`, `transaction_id`, `log_uuid`, `http.request.error` |
 | Request record's body | `context.action`, `context.messageId`, `context.transactionId` only: the `default` list of the audit fields file |
 | `checkSum` | 64 lower-case hex characters |
@@ -52,12 +52,14 @@ So, before the full run: check 5 (Sygnal traffic carries `context.action`), chec
 
 ### Findings
 
-| Id | Finding | Effect on the specification |
-|---|---|---|
-| F-1 | ONIX's OTLP gRPC exporter uses TLS by default, and `otelsetup` has no setting for it. Against a plaintext receiver the export fails: `tls: first record does not look like a TLS handshake`. A URL with `http://` in `otlpEndpoint` is refused (`too many colons in addr`). Setting `OTEL_EXPORTER_OTLP_INSECURE=true` and `OTEL_EXPORTER_OTLP_LOGS_INSECURE=true` in ONIX's environment makes it export in plaintext | beckn-cce-converter.md section 7 must add these two variables to ONIX's settings, or the converter must serve TLS. The kit sets them (`compose.yml`) |
-| F-2 | `parent_id` is `<role>:<subscriberId>:<hostname>`, not `<role>:<subscriberId>` | beckn-cce-converter.md sections 2 and 4 (`adapter`) describe the format wrongly. The converter copies it, so only the description changes |
-| F-3 | With BAP, BPP and Sygnal modules in one process (D-22), every record's `parent_id` carries the first module's role (`bap`), whatever module wrote it. ONIX warns: "Multiple distinct role:subscriberID pairs found in modules ... consider explicit parent_id config" | `adapter` can't tell the modules apart under D-22. The converter takes `role` from `bapId` and `bppId`, not from `parent_id`, so tracking is unaffected. Either accept it (change converter section 4) or find ONIX's explicit `parent_id` setting |
-| F-4 | `http.response.status_code` is a string attribute, and the record time `timeUnixNano` a string of digits | The converter must parse both. No spec change |
+The causes were found in ONIX's source at tag `v1.9.4` (commit `8c71a8c`, built the same day as the image).
+
+| Id | Finding | Cause | Resolution |
+|---|---|---|---|
+| F-1 | Against a plaintext receiver, ONIX's audit export fails: `tls: first record does not look like a TLS handshake`. A URL with `http://` in `otlpEndpoint` is refused (`too many colons in addr`) | `otelsetup` passes a plaintext gRPC dial option to its log exporter. The exporter (`otlploggrpc` v0.22.0) adds its default TLS credentials after the caller's dial options, so TLS wins | `OTEL_EXPORTER_OTLP_INSECURE=true` and `OTEL_EXPORTER_OTLP_LOGS_INSECURE=true` in ONIX's environment: converter section 7, item 4, and `compose.yml`. The variables set the exporter's own plaintext option. Worth reporting to ONIX, whose fix is `otlploggrpc.WithInsecure()` |
+| F-2 | `parent_id` is `<role>:<subscriberId>:<hostname>`, not `<role>:<subscriberId>` | ONIX appends `POD_NAME`, or the host name when it is not set | Converter sections 2 and 4 give the three-part form. Converter section 7, item 5, sets `POD_NAME`, and `compose.yml` sets it to `onix-a` and `onix-b`. Check 6 now expects `bap:<A>:onix-a` |
+| F-3 | With BAP, BPP and Sygnal modules in one process (D-22), every record's `parent_id` carries the first module's role (`bap`), whatever module wrote it. ONIX warns: "Multiple distinct role:subscriberID pairs found in modules ... consider explicit parent_id config" | ONIX builds one `parent_id` per process at start-up, from the first module with a role and a subscriber id. v1.9.4 has no setting to choose another, whatever the warning suggests | Accepted (D-30): `adapter` names the process, for operators. The converter takes `role` from `bapId` and `bppId`, so tracking is unaffected. Converter section 7, item 3, notes the warning as expected |
+| F-4 | `http.response.status_code` and `timeUnixNano` appeared as strings | Neither is a string. ONIX writes the status code as an integer attribute (`intValue`). The collector's file exporter uses the OTLP JSON encoding, which writes 64-bit integers as decimal strings. Over gRPC both are numbers | Converter section 2 says so. The converter's JSON reader (`POST /v1/logs`) takes both forms. Nothing else changes |
 
 ## Captured records
 
@@ -67,5 +69,5 @@ _pending_
 
 ## Follow-ups
 
-- Spec changes for F-1, F-2 and F-3, in a follow-up PR (this PR is at its 15-file limit).
+- Report F-1 to ONIX: its log exporter ignores the plaintext dial option.
 - The full run, with two registered ids, for checks 1 to 4, 6 and 9, and checks 5, 7 and 8 for messages that pass signature checks.

@@ -363,8 +363,11 @@ def check_6():
     a = requests[0]["attributes"]
     ok = ok and all(a.get(k) not in (None, "") for k in AUDIT_ITEMS) and requests[0]["scope"] == "Beckn_ONIX"
     ok = ok and a.get("sender.id") == p["a"] and a.get("receiver.id") == p["b"]
-    lines.append("all attributes listed in converter section 2 are present and sender.id/receiver.id are A/B"
-                 if ok else "an attribute is missing or differs from converter section 2")
+    # D-30: one parent_id per process, from its first module (bapTxnReceiver), ending in POD_NAME.
+    ok = ok and a.get("parent_id") == f"bap:{p['a']}:onix-a"
+    lines.append("all attributes listed in converter section 2 are present, sender.id/receiver.id are A/B,"
+                 " and parent_id is bap:<A>:onix-a (D-30)"
+                 if ok else "an attribute is missing or differs from converter section 2 or D-30")
     return ok, lines
 
 

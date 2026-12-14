@@ -64,7 +64,7 @@ docker compose logs onix-a | grep -iE "audit|module|error"   # all six modules s
 docker compose run --rm trial check all
 ```
 
-Two warnings in ONIX's log are expected: `schemav2validator ... non-canonical value ... "file"` (the Sygnal modules load a local document, as the deployed Sygnal adapters do) and `Multiple distinct role:subscriberID pairs found in modules` (finding F-3 of the report). `compose.yml` sets `OTEL_EXPORTER_OTLP_INSECURE` on ONIX, because its OTLP exporter uses TLS by default (finding F-1).
+Two warnings in ONIX's log are expected: `schemav2validator ... non-canonical value ... "file"` (the Sygnal modules load a local document, as the deployed Sygnal adapters do) and `Multiple distinct role:subscriberID pairs found in modules` (ONIX builds one `parent_id` per process, D-30). `compose.yml` sets `OTEL_EXPORTER_OTLP_INSECURE` on ONIX, because without it ONIX's log exporter uses TLS (finding F-1), and `POD_NAME`, the last part of `parent_id`. Both are in [beckn-cce-converter.md](../../docs/beckn-cce-converter.md) section 7.
 
 Run one check with `check <n>`. Checks 2, 5 and 7 run the check they build on if it hasn't run in the same call.
 
