@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cce-edge:schema:handoff-event:1",
+  "title": "Hand-off event",
+  "description": "What beckn-cce-converter builds from one ONIX audit record, and sends as the data of the matcher's CloudEventMessage. Closed: no other field may be added. The converter copies values as ONIX exported them and does not check them; ONIX validates each message (decisions.md A-9). beckn-cce-converter.md section 4.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "participantId",
+    "role",
+    "direction",
+    "outcome",
+    "action",
+    "referralId",
+    "transactionId",
+    "messageId",
+    "seekerId",
+    "providerId",
+    "observedAt",
+    "adapter"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cce-edge/handoff-event/1"
+    },
+    "participantId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "enum": [
+        "SEEKER",
+        "PROVIDER"
+      ]
+    },
+    "direction": {
+      "enum": [
+        "SENT",
+        "RECEIVED"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "ACK",
+        "NACK",
+        "NO_RESPONSE"
+      ]
+    },
+    "action": {
+      "enum": [
+        "confirm",
+        "on_confirm",
+        "on_status",
+        "on_update",
+        "cancel"
+      ]
+    },
+    "referralId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "transactionId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "messageId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seekerId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "providerId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lifecycleState": {
+      "type": "string"
+    },
+    "contractStatus": {
+      "type": "string"
+    },
+    "urgency": {
+      "type": "string"
+    },
+    "reasonCode": {
+      "type": "string"
+    },
+    "observedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "evidenceHash": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "value"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "SHA-256"
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "adapter": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
