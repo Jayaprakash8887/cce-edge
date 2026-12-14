@@ -1,0 +1,46 @@
+# ONIX audit fields file (otelsetup plug-in, auditFieldsConfig), as ONIX v1.9.4 reads it.
+# Decides which parts of each message ONIX exports to beckn-cce-converter.
+# Specified in beckn-cce-converter.md section 7.
+#
+# Each hand-off action lists exactly the message paths the converter reads
+# (beckn-cce-converter.md section 4). contracts/tools/check.py checks this.
+#
+# If this file is missing or invalid when ONIX starts, ONIX logs a warning and
+# exports every message in full. The converter still reads only the listed
+# paths, so the records are only larger.
+
+mode: selective
+
+# No masking rules are needed: in selective mode nothing but the listed
+# fields is emitted.
+patterns: {}
+maskRules: []
+pathOverrides: []
+
+captureSignatureHeaders: false
+
+selectedFields:
+  # Fallback for every action not listed, including the edge's own sygnal/*
+  # traffic and answers, which carry no action. Context identifiers only.
+  default:
+    - context.action
+    - context.messageId
+    - context.transactionId
+
+  confirm: &handoff
+    - context.action
+    - context.messageId
+    - context.transactionId
+    - context.bapId
+    - context.bppId
+    - message.contract.id
+    - message.contract.contractAttributes.coordinationId
+    - message.contract.status.code
+    - message.contract.contractAttributes.lifecycleState
+    - message.contract.contractAttributes.clinicalUrgencyTier
+    - message.contract.contractAttributes.deviation.reasonCode.code
+
+  on_confirm: *handoff
+  on_status: *handoff
+  on_update: *handoff
+  cancel: *handoff

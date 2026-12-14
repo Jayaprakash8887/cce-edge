@@ -1,0 +1,41 @@
+{
+  "context": {
+    "version": "2.0.0",
+    "action": "sygnal/deviation/on_flag",
+    "networkId": "sygnal-pilot",
+    "senderId": "hmis-b.example.org",
+    "receiverId": "hmis-a.example.org",
+    "receiverUri": "https://onix.hmis-a.example.org/sygnal/receiver",
+    "transactionId": "b1f0c2d3-e4a5-4b6c-9d7e-8f9a0b1c2d3e",
+    "messageId": "0f1e2d3c-4b5a-4968-8776-655443322110",
+    "timestamp": "2026-12-05T08:00:21Z"
+  },
+  "message": {
+    "@context": "https://spec.sygnal.network/contexts/v0.9.jsonld",
+    "@type": "sygnal:DeviationReport",
+    "id": "9d2b6a70-1c3e-4f5a-8b7c-6d5e4f3a2b1c",
+    "mode": "COUNTER_PARTY",
+    "deviationType": "SLA_BREACH",
+    "transitionRef": "3e9b7c1a-5d2f-4a8e-9b6c-1f0e2d3c4b5a",
+    "reportedBy": { "id": "hmis-a.example.org", "role": "SEEKER" },
+    "against": { "id": "hmis-b.example.org", "role": "PROVIDER" },
+    "expectedState": {
+      "@context": "https://raw.githubusercontent.com/Medtronic-LABS/sygnal/main/codedvalues/context.jsonld",
+      "@type": "sygnal:TransitionState",
+      "code": "ACCEPTED"
+    },
+    "observedState": {
+      "@context": "https://raw.githubusercontent.com/Medtronic-LABS/sygnal/main/codedvalues/context.jsonld",
+      "@type": "sygnal:TransitionState",
+      "code": "PLACED"
+    },
+    "evidenceHash": {
+      "algorithm": "SHA-256",
+      "value": "9f2c1d0b7a6e5f4c3b2a19080706050403020100ffeeddccbbaa998877665544"
+    },
+    "severity": "MEDIUM",
+    "reporterStatus": "OPEN",
+    "respondentStatus": "ACKNOWLEDGED",
+    "reportedAt": "2026-12-05T08:00:05Z"
+  }
+}

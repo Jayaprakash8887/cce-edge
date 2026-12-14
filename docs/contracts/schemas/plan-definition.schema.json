@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cce-edge:schema:plan-definition:3",
+  "title": "CCE Edge plan definition",
+  "description": "A referral plan: a FHIR R4 PlanDefinition in the subset the edge uses, with the edge's extensions on its steps. plan-definition.md. Rules this schema cannot express (P-1 across plans, P-3 to P-5, the range of P-7, P-8 to P-12) are applied by tools/check.py.",
+  "type": "object",
+  "required": ["resourceType", "url", "version", "title", "status", "action"],
+  "properties": {
+    "resourceType": { "const": "PlanDefinition" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9\\-.]{1,64}$" },
+    "url": { "type": "string", "format": "uri", "minLength": 1 },
+    "version": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+){0,3}$" },
+    "name": { "type": "string" },
+    "title": { "type": "string", "minLength": 1 },
+    "status": { "const": "active" },
+    "action": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "#/$defs/step" }
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "type", "requiredBehavior", "trigger"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "title": { "type": "string", "minLength": 1 },
+        "type": {
+          "type": "object",
+          "required": ["coding"],
+          "properties": {
+            "coding": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["system", "code"],
+                "properties": {
+                  "system": { "const": "http://openphc.org/fhir/CodeSystem/action-type" },
+                  "code": { "const": "step" }
+                }
+              }
+            }
+          }
+        },
+        "requiredBehavior": { "enum": ["must", "could"] },
+        "extension": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/extension" }
+        },
+        "trigger": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "name", "condition"],
+            "properties": {
+              "type": { "const": "named-event" },
+              "name": { "type": "string" },
+              "condition": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["language", "expression"],
+                "properties": {
+                  "language": { "const": "text/jsonlogic" },
+                  "expression": { "type": "string", "minLength": 2 }
+                }
+              }
+            }
+          }
+        },
+        "relatedAction": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["actionId", "relationship", "offsetDuration"],
+            "properties": {
+              "actionId": { "type": "string" },
+              "relationship": { "const": "after-end" },
+              "offsetDuration": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["value", "unit", "system", "code"],
+                "properties": {
+                  "value": { "type": "integer", "minimum": 1 },
+                  "unit": { "enum": ["min", "h", "d", "wk"] },
+                  "system": { "const": "http://unitsofmeasure.org" },
+                  "code": { "enum": ["min", "h", "d", "wk"] }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "extension": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url", "valueCode"],
+          "properties": {
+            "url": { "const": "http://openphc.org/fhir/StructureDefinition/cce-edge-state" },
+            "valueCode": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,63}$" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url", "valueBoolean"],
+          "properties": {
+            "url": { "const": "http://openphc.org/fhir/StructureDefinition/cce-edge-terminal" },
+            "valueBoolean": { "const": true }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url", "valueCode"],
+          "properties": {
+            "url": { "const": "http://openphc.org/fhir/StructureDefinition/cce-edge-deviation-type" },
+            "valueCode": { "enum": ["NOT_RECEIVED", "SLA_BREACH"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url", "valueCode"],
+          "properties": {
+            "url": { "const": "http://openphc.org/fhir/StructureDefinition/cce-edge-severity" },
+            "valueCode": { "enum": ["LOW", "MEDIUM", "HIGH"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["url", "valueInteger"],
+          "properties": {
+            "url": { "const": "http://openphc.org/fhir/StructureDefinition/tolerance-days" },
+            "valueInteger": { "type": "integer", "minimum": 1, "maximum": 366 }
+          }
+        }
+      ]
+    }
+  }
+}

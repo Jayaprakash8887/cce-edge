@@ -1,0 +1,347 @@
+{
+  "resourceType": "PlanDefinition",
+  "id": "referral-routine-demo",
+  "url": "urn:cce-edge:plan:referral-routine-demo",
+  "version": "1.0.0",
+  "name": "ReferralRoutineDemo",
+  "title": "Referral lifecycle, routine urgency, demonstration timings",
+  "status": "active",
+  "action": [
+    {
+      "id": "placed",
+      "title": "Referral placed",
+      "type": {
+        "coding": [
+          {
+            "system": "http://openphc.org/fhir/CodeSystem/action-type",
+            "code": "step"
+          }
+        ]
+      },
+      "requiredBehavior": "must",
+      "extension": [
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-state",
+          "valueCode": "PLACED"
+        }
+      ],
+      "trigger": [
+        {
+          "type": "named-event",
+          "name": "placed",
+          "condition": {
+            "language": "text/jsonlogic",
+            "expression": "{\"and\":[{\"==\":[{\"var\":\"event.role\"},\"SEEKER\"]},{\"==\":[{\"var\":\"event.action\"},\"confirm\"]},{\"==\":[{\"var\":\"event.direction\"},\"SENT\"]},{\"in\":[{\"var\":\"event.outcome\"},[\"ACK\",\"NO_RESPONSE\"]]},{\"or\":[{\"==\":[{\"var\":\"event.urgency\"},\"ROUTINE\"]},{\"!\":[{\"var\":\"event.urgency\"}]}]}]}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "received",
+      "title": "Received by the receiving facility",
+      "type": {
+        "coding": [
+          {
+            "system": "http://openphc.org/fhir/CodeSystem/action-type",
+            "code": "step"
+          }
+        ]
+      },
+      "requiredBehavior": "must",
+      "extension": [
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-deviation-type",
+          "valueCode": "NOT_RECEIVED"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-severity",
+          "valueCode": "MEDIUM"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/tolerance-days",
+          "valueInteger": 1
+        }
+      ],
+      "trigger": [
+        {
+          "type": "named-event",
+          "name": "received",
+          "condition": {
+            "language": "text/jsonlogic",
+            "expression": "{\"and\":[{\"==\":[{\"var\":\"event.role\"},\"SEEKER\"]},{\"==\":[{\"var\":\"event.direction\"},\"RECEIVED\"]},{\"==\":[{\"var\":\"event.outcome\"},\"ACK\"]},{\"in\":[{\"var\":\"event.action\"},[\"on_confirm\",\"on_status\",\"on_update\"]]},{\"or\":[{\"==\":[{\"var\":\"event.urgency\"},\"ROUTINE\"]},{\"!\":[{\"var\":\"event.urgency\"}]}]}]}"
+          }
+        }
+      ],
+      "relatedAction": [
+        {
+          "actionId": "placed",
+          "relationship": "after-end",
+          "offsetDuration": {
+            "value": 2,
+            "unit": "min",
+            "system": "http://unitsofmeasure.org",
+            "code": "min"
+          }
+        }
+      ]
+    },
+    {
+      "id": "accepted",
+      "title": "Accepted by the receiving facility",
+      "type": {
+        "coding": [
+          {
+            "system": "http://openphc.org/fhir/CodeSystem/action-type",
+            "code": "step"
+          }
+        ]
+      },
+      "requiredBehavior": "must",
+      "extension": [
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-state",
+          "valueCode": "ACCEPTED"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-deviation-type",
+          "valueCode": "SLA_BREACH"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-severity",
+          "valueCode": "MEDIUM"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/tolerance-days",
+          "valueInteger": 1
+        }
+      ],
+      "trigger": [
+        {
+          "type": "named-event",
+          "name": "accepted",
+          "condition": {
+            "language": "text/jsonlogic",
+            "expression": "{\"and\":[{\"==\":[{\"var\":\"event.role\"},\"SEEKER\"]},{\"==\":[{\"var\":\"event.direction\"},\"RECEIVED\"]},{\"==\":[{\"var\":\"event.outcome\"},\"ACK\"]},{\"in\":[{\"var\":\"event.action\"},[\"on_status\",\"on_update\"]]},{\"or\":[{\"in\":[{\"var\":\"event.lifecycleState\"},[\"BOOKING_CONFIRMED\",\"ATTENDED\",\"NO_SHOW\",\"CLOSED\"]]},{\"==\":[{\"var\":\"event.contractStatus\"},\"COMPLETE\"]}]},{\"or\":[{\"==\":[{\"var\":\"event.urgency\"},\"ROUTINE\"]},{\"!\":[{\"var\":\"event.urgency\"}]}]}]}"
+          }
+        }
+      ],
+      "relatedAction": [
+        {
+          "actionId": "placed",
+          "relationship": "after-end",
+          "offsetDuration": {
+            "value": 5,
+            "unit": "min",
+            "system": "http://unitsofmeasure.org",
+            "code": "min"
+          }
+        }
+      ]
+    },
+    {
+      "id": "attended",
+      "title": "Patient attended",
+      "type": {
+        "coding": [
+          {
+            "system": "http://openphc.org/fhir/CodeSystem/action-type",
+            "code": "step"
+          }
+        ]
+      },
+      "requiredBehavior": "must",
+      "extension": [
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-state",
+          "valueCode": "ATTENDED"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-deviation-type",
+          "valueCode": "SLA_BREACH"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-severity",
+          "valueCode": "MEDIUM"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/tolerance-days",
+          "valueInteger": 1
+        }
+      ],
+      "trigger": [
+        {
+          "type": "named-event",
+          "name": "attended",
+          "condition": {
+            "language": "text/jsonlogic",
+            "expression": "{\"and\":[{\"==\":[{\"var\":\"event.role\"},\"SEEKER\"]},{\"==\":[{\"var\":\"event.direction\"},\"RECEIVED\"]},{\"==\":[{\"var\":\"event.outcome\"},\"ACK\"]},{\"in\":[{\"var\":\"event.action\"},[\"on_status\",\"on_update\"]]},{\"or\":[{\"in\":[{\"var\":\"event.lifecycleState\"},[\"ATTENDED\",\"CLOSED\"]]},{\"==\":[{\"var\":\"event.contractStatus\"},\"COMPLETE\"]}]},{\"or\":[{\"==\":[{\"var\":\"event.urgency\"},\"ROUTINE\"]},{\"!\":[{\"var\":\"event.urgency\"}]}]}]}"
+          }
+        }
+      ],
+      "relatedAction": [
+        {
+          "actionId": "placed",
+          "relationship": "after-end",
+          "offsetDuration": {
+            "value": 15,
+            "unit": "min",
+            "system": "http://unitsofmeasure.org",
+            "code": "min"
+          }
+        }
+      ]
+    },
+    {
+      "id": "completed",
+      "title": "Referral completed",
+      "type": {
+        "coding": [
+          {
+            "system": "http://openphc.org/fhir/CodeSystem/action-type",
+            "code": "step"
+          }
+        ]
+      },
+      "requiredBehavior": "must",
+      "extension": [
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-state",
+          "valueCode": "COMPLETED"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-terminal",
+          "valueBoolean": true
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-deviation-type",
+          "valueCode": "SLA_BREACH"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-severity",
+          "valueCode": "LOW"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/tolerance-days",
+          "valueInteger": 1
+        }
+      ],
+      "trigger": [
+        {
+          "type": "named-event",
+          "name": "completed",
+          "condition": {
+            "language": "text/jsonlogic",
+            "expression": "{\"and\":[{\"==\":[{\"var\":\"event.role\"},\"SEEKER\"]},{\"==\":[{\"var\":\"event.direction\"},\"RECEIVED\"]},{\"==\":[{\"var\":\"event.outcome\"},\"ACK\"]},{\"in\":[{\"var\":\"event.action\"},[\"on_status\",\"on_update\"]]},{\"or\":[{\"==\":[{\"var\":\"event.lifecycleState\"},\"CLOSED\"]},{\"==\":[{\"var\":\"event.contractStatus\"},\"COMPLETE\"]}]},{\"or\":[{\"==\":[{\"var\":\"event.urgency\"},\"ROUTINE\"]},{\"!\":[{\"var\":\"event.urgency\"}]}]}]}"
+          }
+        }
+      ],
+      "relatedAction": [
+        {
+          "actionId": "placed",
+          "relationship": "after-end",
+          "offsetDuration": {
+            "value": 25,
+            "unit": "min",
+            "system": "http://unitsofmeasure.org",
+            "code": "min"
+          }
+        }
+      ]
+    },
+    {
+      "id": "no_show",
+      "title": "Patient did not attend",
+      "type": {
+        "coding": [
+          {
+            "system": "http://openphc.org/fhir/CodeSystem/action-type",
+            "code": "step"
+          }
+        ]
+      },
+      "requiredBehavior": "could",
+      "extension": [
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-state",
+          "valueCode": "NO_SHOW"
+        }
+      ],
+      "trigger": [
+        {
+          "type": "named-event",
+          "name": "no_show",
+          "condition": {
+            "language": "text/jsonlogic",
+            "expression": "{\"and\":[{\"==\":[{\"var\":\"event.role\"},\"SEEKER\"]},{\"==\":[{\"var\":\"event.direction\"},\"RECEIVED\"]},{\"==\":[{\"var\":\"event.outcome\"},\"ACK\"]},{\"in\":[{\"var\":\"event.action\"},[\"on_status\",\"on_update\"]]},{\"==\":[{\"var\":\"event.lifecycleState\"},\"NO_SHOW\"]},{\"or\":[{\"==\":[{\"var\":\"event.urgency\"},\"ROUTINE\"]},{\"!\":[{\"var\":\"event.urgency\"}]}]}]}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "declined",
+      "title": "Declined by the receiving facility",
+      "type": {
+        "coding": [
+          {
+            "system": "http://openphc.org/fhir/CodeSystem/action-type",
+            "code": "step"
+          }
+        ]
+      },
+      "requiredBehavior": "could",
+      "extension": [
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-state",
+          "valueCode": "DECLINED"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-terminal",
+          "valueBoolean": true
+        }
+      ],
+      "trigger": [
+        {
+          "type": "named-event",
+          "name": "declined",
+          "condition": {
+            "language": "text/jsonlogic",
+            "expression": "{\"and\":[{\"==\":[{\"var\":\"event.role\"},\"SEEKER\"]},{\"==\":[{\"var\":\"event.direction\"},\"RECEIVED\"]},{\"==\":[{\"var\":\"event.outcome\"},\"ACK\"]},{\"in\":[{\"var\":\"event.lifecycleState\"},[\"CANCELLED\",\"PROVIDER_CANCELLED\"]]},{\"or\":[{\"==\":[{\"var\":\"event.action\"},\"on_confirm\"]},{\"and\":[{\"in\":[{\"var\":\"event.action\"},[\"on_status\",\"on_update\"]]},{\"in\":[{\"var\":\"event.reasonCode\"},[\"TARGET_REFUSED\",\"REFERRAL_REFUSED\"]]}]}]},{\"or\":[{\"==\":[{\"var\":\"event.urgency\"},\"ROUTINE\"]},{\"!\":[{\"var\":\"event.urgency\"}]}]}]}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cancelled",
+      "title": "Referral cancelled",
+      "type": {
+        "coding": [
+          {
+            "system": "http://openphc.org/fhir/CodeSystem/action-type",
+            "code": "step"
+          }
+        ]
+      },
+      "requiredBehavior": "could",
+      "extension": [
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-state",
+          "valueCode": "CANCELLED"
+        },
+        {
+          "url": "http://openphc.org/fhir/StructureDefinition/cce-edge-terminal",
+          "valueBoolean": true
+        }
+      ],
+      "trigger": [
+        {
+          "type": "named-event",
+          "name": "cancelled",
+          "condition": {
+            "language": "text/jsonlogic",
+            "expression": "{\"and\":[{\"==\":[{\"var\":\"event.role\"},\"SEEKER\"]},{\"or\":[{\"and\":[{\"==\":[{\"var\":\"event.direction\"},\"RECEIVED\"]},{\"==\":[{\"var\":\"event.outcome\"},\"ACK\"]},{\"in\":[{\"var\":\"event.action\"},[\"on_status\",\"on_update\"]]},{\"in\":[{\"var\":\"event.lifecycleState\"},[\"CANCELLED\",\"PROVIDER_CANCELLED\",\"WITHDRAWN\",\"REVOKED\",\"LAPSED\"]]},{\"!\":[{\"in\":[{\"var\":\"event.reasonCode\"},[\"TARGET_REFUSED\",\"REFERRAL_REFUSED\"]]}]}]},{\"and\":[{\"==\":[{\"var\":\"event.action\"},\"cancel\"]},{\"==\":[{\"var\":\"event.direction\"},\"SENT\"]},{\"==\":[{\"var\":\"event.outcome\"},\"ACK\"]}]}]},{\"or\":[{\"==\":[{\"var\":\"event.urgency\"},\"ROUTINE\"]},{\"!\":[{\"var\":\"event.urgency\"}]}]}]}"
+          }
+        }
+      ]
+    }
+  ]
+}
