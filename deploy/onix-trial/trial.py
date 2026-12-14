@@ -25,7 +25,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-KIT = Path(__file__).resolve().parent
+TRIAL_DIR = Path(__file__).resolve().parent
 CONTRACTS = Path(os.environ.get("CONTRACTS_DIR", "/contracts"))
 AUDIT_FILE = Path(os.environ.get("AUDIT_FILE", "/out/audit.jsonl"))
 
@@ -78,8 +78,8 @@ def render(facility, out_dir):
 
     out = Path(out_dir)
     (out / "routing").mkdir(parents=True, exist_ok=True)
-    targets = [(KIT / "onix.yaml", out / "onix.yaml")]
-    targets += [(p, out / "routing" / p.name) for p in sorted((KIT / "routing").glob("*.yaml"))]
+    targets = [(TRIAL_DIR / "onix.yaml", out / "onix.yaml")]
+    targets += [(p, out / "routing" / p.name) for p in sorted((TRIAL_DIR / "routing").glob("*.yaml"))]
     for src, dst in targets:
         dst.write_text(fill(src.read_text(), src.name))
         print(f"rendered {dst}")

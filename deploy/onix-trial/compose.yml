@@ -27,9 +27,9 @@ x-render: &render
 
 x-stub: &stub
   image: python:3.12-alpine
-  command: ["python", "/kit/stub/stub.py"]
+  command: ["python", "/trial/stub/stub.py"]
   volumes:
-    - ./:/kit:ro
+    - ./:/trial:ro
   healthcheck:
     test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9000/_health')"]
     interval: 5s
@@ -47,9 +47,9 @@ services:
   # ---------------------------------------------------------------- facility A
   render-a:
     <<: *render
-    command: ["python", "/kit/trial.py", "render", "a", "/rendered"]
+    command: ["python", "/trial/trial.py", "render", "a", "/rendered"]
     volumes:
-      - ./:/kit:ro
+      - ./:/trial:ro
       - rendered-a:/rendered
 
   redis-a: *redis
@@ -78,9 +78,9 @@ services:
   # ---------------------------------------------------------------- facility B
   render-b:
     <<: *render
-    command: ["python", "/kit/trial.py", "render", "b", "/rendered"]
+    command: ["python", "/trial/trial.py", "render", "b", "/rendered"]
     volumes:
-      - ./:/kit:ro
+      - ./:/trial:ro
       - rendered-b:/rendered
 
   redis-b: *redis
@@ -119,10 +119,10 @@ services:
   trial:
     image: python:3.12-alpine
     profiles: [tools]
-    entrypoint: ["python", "/kit/trial.py"]
+    entrypoint: ["python", "/trial/trial.py"]
     env_file: .env
     volumes:
-      - ./:/kit:ro
+      - ./:/trial:ro
       - ../../docs/contracts:/contracts:ro
       - audit-out:/out:ro
 

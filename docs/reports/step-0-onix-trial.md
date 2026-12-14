@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Smoke run done on 2026-12-14 (facility A only, unregistered keys). Full run pending: needs two registered ids |
-| Kit | [deploy/onix-trial/](../../deploy/onix-trial/README.md) |
+| Setup | [deploy/onix-trial/](../../deploy/onix-trial/README.md) |
 | ONIX | `fidedocker/onix-adapter:1.9.4` |
 | Registry | _to fill: `BECKN_REGISTRY_URL`_ |
 | Facilities | _to fill: A's and B's subscriber ids_ |

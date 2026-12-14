@@ -1,6 +1,6 @@
 # Step 0: ONIX trial
 
-Before any edge code depends on them, this kit shows on two real ONIX v1.9.4 instances that the module layout, the Sygnal routing, signing and the audit export behave as the specification assumes. It is step 0 of the build order ([cce-edge-service.md](../../docs/cce-edge-service.md) section 8). A failed check is settled before step 1 starts.
+Before any edge code depends on them, this setup shows on two real ONIX v1.9.4 instances that the module layout, the Sygnal routing, signing and the audit export behave as the specification assumes. It is step 0 of the build order ([cce-edge-service.md](../../docs/cce-edge-service.md) section 8). A failed check is settled before step 1 starts.
 
 The results go in [docs/reports/step-0-onix-trial.md](../../docs/reports/step-0-onix-trial.md).
 
