@@ -1,0 +1,22 @@
+# OpenTelemetry Collector that stands in for beckn-cce-converter in the step 0 trial. It receives
+# both facilities' audit export over OTLP gRPC, as the converter will (docs/beckn-cce-converter.md
+# section 2), and writes each export as one JSON line to /out/audit.jsonl, where trial.py reads it.
+# The records are reduced by docs/contracts/onix/audit-fields.yaml, so they hold no message bodies.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+exporters:
+  file:
+    path: /out/audit.jsonl
+    format: json
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [file, debug]

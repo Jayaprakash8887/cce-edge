@@ -1,0 +1,17 @@
+# bapTxnReceiver /bap/receiver/<action>: callbacks from the network go to the facility's stub, which
+# records them. The router appends the action to the URL: <stub>/beckn/on_confirm.
+routingRules:
+  - version: "2.0.0"
+    targetType: "url"
+    target:
+      url: "${STUB_URL}/beckn"
+    endpoints:
+      - on_select
+      - on_init
+      - on_confirm
+      - on_status
+      - on_cancel
+      - on_support
+      - on_track
+      - on_update
+      - on_rate

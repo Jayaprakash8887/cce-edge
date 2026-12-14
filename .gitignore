@@ -1,1 +1,6 @@
 artifacts/
+
+# Local settings with private keys (deploy/*/.env.example is the template)
+.env
+
+__pycache__/

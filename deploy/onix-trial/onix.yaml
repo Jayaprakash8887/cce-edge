@@ -1,0 +1,495 @@
+# ONIX v1.9.4 configuration of ONE facility for the step 0 trial: a TEMPLATE.
+# trial.py renders it once per facility (A and B) from .env, into a Docker volume. Nothing rendered,
+# and no key, is written to the repository (N-7).
+#
+# What the trial checks with it (docs/cce-edge-service.md section 8, step 0):
+#   - D-22: one ONIX process per facility carries six modules: the Beckn BAP and BPP modules, each a
+#     receiver and a caller, loading the HealthReferral profile; and the Sygnal receiver and caller,
+#     loading the pinned Sygnal v0.9 document (D-18).
+#   - D-24: the facility has ONE subscriber id and key for all six modules.
+#   - The otelsetup plug-in exports an audit record of every message to the OpenTelemetry Collector
+#     that stands in for the converter (docs/beckn-cce-converter.md section 7).
+#
+# Based on deploy-scripts-sygnal/k8s/beckn: onix-beckn/config/onix-bap.yaml and onix-bpp.yaml (the
+# Beckn modules) and onix/config/onix.yaml (the Sygnal modules). What differs, and why:
+#   - All six modules in one process, on one port, under one identity (D-22, D-24). The deployed
+#     network runs three processes and separate BAP and BPP records.
+#   - The Sygnal modules check messages against docs/contracts/sygnal/sygnal-coordination-apis.yaml,
+#     not cce-sygnal-apis.yaml, which defines neither sygnal/deviation/flag nor on_flag (D-18).
+#   - The Sygnal modules store the signature of each message (storePayload, body never stored), as
+#     the Beckn modules do: on_flag answers a flag with the flag's messageId, and v1.9.4 signs and
+#     checks such a callback over the signature of the request it answers. Check 2 shows whether
+#     this is needed.
+#   - otelsetup is configured. No deployed configuration has it yet.
+#   - Fixed, generous timeouts: the stubs answer at once.
+
+appName: "${APP_NAME}"
+log:
+  level: ${ONIX_LOG_LEVEL}
+  destinations:
+    - type: stdout
+  contextKeys:
+    - transactionId
+    - messageId
+    - subscriber_id
+    - module_id
+http:
+  port: 8080
+  timeout:
+    read: 60
+    write: 60
+    idle: 60
+pluginManager:
+  root: ./plugins
+
+# Audit export to the collector, at the top level (docs/beckn-cce-converter.md section 7).
+plugins:
+  otelsetup:
+    id: otelsetup
+    config:
+      serviceName: "${APP_NAME}"
+      environment: "trial"
+      otlpEndpoint: "otel-collector:4317"
+      enableLogs: "true"
+      enableMetrics: "false"
+      enableTracing: "false"
+      auditFieldsConfig: "/app/config/audit-fields.yaml"
+
+modules:
+  # ---------------------------------------------------------------- Beckn, BAP side (seeker)
+  # Callbacks from the network (on_confirm, on_status ...) for this facility as seeker.
+  - name: bapTxnReceiver
+    path: /bap/receiver/
+    handler:
+      type: std
+      role: bap
+      subscriberId: ${SUBSCRIBER_ID}
+      httpClientConfig:
+        maxIdleConns: 1000
+        maxIdleConnsPerHost: 200
+        idleConnTimeout: 300s
+        responseHeaderTimeout: 10s
+      plugins:
+        registry:
+          id: dediregistry
+          config:
+            url: ${BECKN_REGISTRY_URL}
+            allowedNetworkIDs: "${BECKN_ALLOWED_NETWORK_IDS}"
+            timeout: 10
+        keyManager:
+          id: simplekeymanager
+          config:
+            subscriberId: ${SUBSCRIBER_ID}
+            keyId: ${KEY_ID}
+            signingPrivateKey: ${SIGNING_PRIVATE_KEY}
+            signingPublicKey: ${SIGNING_PUBLIC_KEY}
+            encrPrivateKey: ${ENCR_PRIVATE_KEY}
+            encrPublicKey: ${ENCR_PUBLIC_KEY}
+        cache:
+          id: cache
+          config:
+            addr: ${REDIS_ADDR}
+        payloadStore:
+          id: payloadstore
+          config:
+            ttl: "24h"
+            indexTTL: "25h"
+            maxBodyBytes: "1048576"
+            storeBody: "false"
+            storeSignature: "true"
+            compress: "true"
+        schemaValidator:
+          id: schemav2validator
+          config:
+            type: url
+            location: ${BECKN_CORE_SCHEMA_URL}
+            cacheTTL: "3600"
+            extendedSchema_enabled: "true"
+            extendedSchema_cacheTTL: "86400"
+            extendedSchema_maxCacheSize: "100"
+            extendedSchema_downloadTimeout: "30"
+            extendedSchema_allowedDomains: "${BECKN_SCHEMA_ALLOWED_DOMAINS}"
+            extendedSchema_localSchemaPath: "config/schema"
+        signValidator:
+          id: signvalidator
+        router:
+          id: router
+          config:
+            routingConfig: ./config/routing/beckn-bap-receiver.yaml
+        signer:
+          id: signer
+        middleware:
+          - id: reqpreprocessor
+            config:
+              contextKeys: transactionId,messageId
+              role: bap
+      steps:
+        - validateSign
+        - validateSchema
+        - addRoute
+        - storePayload
+        - signAck
+
+  # Requests this facility sends as seeker (confirm, status, cancel ...), to context.bppUri.
+  - name: bapTxnCaller
+    path: /bap/caller/
+    handler:
+      type: std
+      role: bap
+      subscriberId: ${SUBSCRIBER_ID}
+      httpClientConfig:
+        maxIdleConns: 1000
+        maxIdleConnsPerHost: 200
+        idleConnTimeout: 300s
+        responseHeaderTimeout: 30s
+      plugins:
+        registry:
+          id: dediregistry
+          config:
+            url: ${BECKN_REGISTRY_URL}
+            allowedNetworkIDs: "${BECKN_ALLOWED_NETWORK_IDS}"
+            timeout: 10
+        keyManager:
+          id: simplekeymanager
+          config:
+            subscriberId: ${SUBSCRIBER_ID}
+            keyId: ${KEY_ID}
+            signingPrivateKey: ${SIGNING_PRIVATE_KEY}
+            signingPublicKey: ${SIGNING_PUBLIC_KEY}
+            encrPrivateKey: ${ENCR_PRIVATE_KEY}
+            encrPublicKey: ${ENCR_PUBLIC_KEY}
+        cache:
+          id: cache
+          config:
+            addr: ${REDIS_ADDR}
+        payloadStore:
+          id: payloadstore
+          config:
+            ttl: "24h"
+            indexTTL: "25h"
+            maxBodyBytes: "1048576"
+            storeBody: "false"
+            storeSignature: "true"
+            compress: "true"
+        schemaValidator:
+          id: schemav2validator
+          config:
+            type: url
+            location: ${BECKN_CORE_SCHEMA_URL}
+            cacheTTL: "3600"
+            extendedSchema_enabled: "true"
+            extendedSchema_cacheTTL: "86400"
+            extendedSchema_maxCacheSize: "100"
+            extendedSchema_downloadTimeout: "30"
+            extendedSchema_allowedDomains: "${BECKN_SCHEMA_ALLOWED_DOMAINS}"
+            extendedSchema_localSchemaPath: "config/schema"
+        signValidator:
+          id: signvalidator
+        router:
+          id: router
+          config:
+            routingConfig: ./config/routing/beckn-bap-caller.yaml
+        signer:
+          id: signer
+        middleware:
+          - id: reqpreprocessor
+            config:
+              contextKeys: transactionId,messageId
+              role: bap
+      steps:
+        - addRoute
+        - sign
+        - validateSchema
+        - storePayload
+        - validateAckSign
+
+  # ---------------------------------------------------------------- Beckn, BPP side (provider)
+  # Requests from the network (confirm, status, cancel ...) for this facility as provider.
+  - name: bppTxnReceiver
+    path: /bpp/receiver/
+    handler:
+      type: std
+      role: bpp
+      subscriberId: ${SUBSCRIBER_ID}
+      httpClientConfig:
+        maxIdleConns: 1000
+        maxIdleConnsPerHost: 200
+        idleConnTimeout: 300s
+        responseHeaderTimeout: 10s
+      plugins:
+        registry:
+          id: dediregistry
+          config:
+            url: ${BECKN_REGISTRY_URL}
+            allowedNetworkIDs: "${BECKN_ALLOWED_NETWORK_IDS}"
+            timeout: 10
+        keyManager:
+          id: simplekeymanager
+          config:
+            subscriberId: ${SUBSCRIBER_ID}
+            keyId: ${KEY_ID}
+            signingPrivateKey: ${SIGNING_PRIVATE_KEY}
+            signingPublicKey: ${SIGNING_PUBLIC_KEY}
+            encrPrivateKey: ${ENCR_PRIVATE_KEY}
+            encrPublicKey: ${ENCR_PUBLIC_KEY}
+        cache:
+          id: cache
+          config:
+            addr: ${REDIS_ADDR}
+        payloadStore:
+          id: payloadstore
+          config:
+            ttl: "24h"
+            indexTTL: "25h"
+            maxBodyBytes: "1048576"
+            storeBody: "false"
+            storeSignature: "true"
+            compress: "true"
+        schemaValidator:
+          id: schemav2validator
+          config:
+            type: url
+            location: ${BECKN_CORE_SCHEMA_URL}
+            cacheTTL: "3600"
+            extendedSchema_enabled: "true"
+            extendedSchema_cacheTTL: "86400"
+            extendedSchema_maxCacheSize: "100"
+            extendedSchema_downloadTimeout: "30"
+            extendedSchema_allowedDomains: "${BECKN_SCHEMA_ALLOWED_DOMAINS}"
+            extendedSchema_localSchemaPath: "config/schema"
+        signValidator:
+          id: signvalidator
+        router:
+          id: router
+          config:
+            routingConfig: ./config/routing/beckn-bpp-receiver.yaml
+        signer:
+          id: signer
+        middleware:
+          - id: reqpreprocessor
+            config:
+              contextKeys: transactionId,messageId
+              role: bpp
+      steps:
+        - validateSign
+        - validateSchema
+        - addRoute
+        - storePayload
+        - signAck
+
+  # Callbacks this facility sends as provider (on_confirm, on_status ...), to context.bapUri.
+  - name: bppTxnCaller
+    path: /bpp/caller/
+    handler:
+      type: std
+      role: bpp
+      subscriberId: ${SUBSCRIBER_ID}
+      httpClientConfig:
+        maxIdleConns: 1000
+        maxIdleConnsPerHost: 200
+        idleConnTimeout: 300s
+        responseHeaderTimeout: 30s
+      plugins:
+        registry:
+          id: dediregistry
+          config:
+            url: ${BECKN_REGISTRY_URL}
+            allowedNetworkIDs: "${BECKN_ALLOWED_NETWORK_IDS}"
+            timeout: 10
+        keyManager:
+          id: simplekeymanager
+          config:
+            subscriberId: ${SUBSCRIBER_ID}
+            keyId: ${KEY_ID}
+            signingPrivateKey: ${SIGNING_PRIVATE_KEY}
+            signingPublicKey: ${SIGNING_PUBLIC_KEY}
+            encrPrivateKey: ${ENCR_PRIVATE_KEY}
+            encrPublicKey: ${ENCR_PUBLIC_KEY}
+        cache:
+          id: cache
+          config:
+            addr: ${REDIS_ADDR}
+        payloadStore:
+          id: payloadstore
+          config:
+            ttl: "24h"
+            indexTTL: "25h"
+            maxBodyBytes: "1048576"
+            storeBody: "false"
+            storeSignature: "true"
+            compress: "true"
+        schemaValidator:
+          id: schemav2validator
+          config:
+            type: url
+            location: ${BECKN_CORE_SCHEMA_URL}
+            cacheTTL: "3600"
+            extendedSchema_enabled: "true"
+            extendedSchema_cacheTTL: "86400"
+            extendedSchema_maxCacheSize: "100"
+            extendedSchema_downloadTimeout: "30"
+            extendedSchema_allowedDomains: "${BECKN_SCHEMA_ALLOWED_DOMAINS}"
+            extendedSchema_localSchemaPath: "config/schema"
+        signValidator:
+          id: signvalidator
+        router:
+          id: router
+          config:
+            routingConfig: ./config/routing/beckn-bpp-caller.yaml
+        signer:
+          id: signer
+        middleware:
+          - id: reqpreprocessor
+            config:
+              contextKeys: transactionId,messageId
+              role: bpp
+      steps:
+        - addRoute
+        - sign
+        - validateSchema
+        - storePayload
+        - validateAckSign
+
+  # ---------------------------------------------------------------- Sygnal
+  # Sygnal messages from the network: flag goes to the HMIS, on_flag to the edge (D-23).
+  # Its public address, the url of the facility's DeDi record, is <host>/sygnal/receiver (D-24).
+  - name: sygnalReceiver
+    path: /sygnal/receiver/
+    handler:
+      type: std
+      role: bpp
+      subscriberId: ${SUBSCRIBER_ID}
+      httpClientConfig:
+        maxIdleConns: 1000
+        maxIdleConnsPerHost: 200
+        idleConnTimeout: 300s
+        responseHeaderTimeout: 10s
+      plugins:
+        registry:
+          id: dediregistry
+          config:
+            url: ${BECKN_REGISTRY_URL}
+            allowedNetworkIDs: "${SYGNAL_NETWORK_ID}"
+            timeout: 10
+            retry_max: 3
+            retry_wait_min: 100ms
+            retry_wait_max: 500ms
+        keyManager:
+          id: simplekeymanager
+          config:
+            subscriberId: ${SUBSCRIBER_ID}
+            keyId: ${KEY_ID}
+            signingPrivateKey: ${SIGNING_PRIVATE_KEY}
+            signingPublicKey: ${SIGNING_PUBLIC_KEY}
+            encrPrivateKey: ${ENCR_PRIVATE_KEY}
+            encrPublicKey: ${ENCR_PUBLIC_KEY}
+        cache:
+          id: cache
+          config:
+            addr: ${REDIS_ADDR}
+        payloadStore:
+          id: payloadstore
+          config:
+            ttl: "24h"
+            indexTTL: "25h"
+            maxBodyBytes: "1048576"
+            storeBody: "false"
+            storeSignature: "true"
+            compress: "true"
+        schemaValidator:
+          id: schemav2validator
+          config:
+            type: "file"
+            location: "./config/sygnal/sygnal-coordination-apis.yaml"
+            cacheTTL: "3600"
+            extendedSchema_enabled: "false"
+        signValidator:
+          id: signvalidator
+        signer:
+          id: signer
+        router:
+          id: router
+          config:
+            routingConfig: ./config/routing/sygnal-receiver.yaml
+        middleware:
+          - id: reqpreprocessor
+            config:
+              contextKeys: transactionId,messageId
+              role: bpp
+      steps:
+        - validateSign
+        - validateSchema
+        - addRoute
+        - storePayload
+        - signAck
+
+  # Sygnal messages this facility sends (the edge's flags, the HMIS's on_flag), to context.receiverUri.
+  - name: sygnalCaller
+    path: /sygnal/caller/
+    handler:
+      type: std
+      role: bap
+      subscriberId: ${SUBSCRIBER_ID}
+      httpClientConfig:
+        maxIdleConns: 1000
+        maxIdleConnsPerHost: 200
+        idleConnTimeout: 300s
+        responseHeaderTimeout: 30s
+      plugins:
+        registry:
+          id: dediregistry
+          config:
+            url: ${BECKN_REGISTRY_URL}
+            allowedNetworkIDs: "${SYGNAL_NETWORK_ID}"
+            timeout: 10
+            retry_max: 3
+            retry_wait_min: 100ms
+            retry_wait_max: 500ms
+        keyManager:
+          id: simplekeymanager
+          config:
+            subscriberId: ${SUBSCRIBER_ID}
+            keyId: ${KEY_ID}
+            signingPrivateKey: ${SIGNING_PRIVATE_KEY}
+            signingPublicKey: ${SIGNING_PUBLIC_KEY}
+            encrPrivateKey: ${ENCR_PRIVATE_KEY}
+            encrPublicKey: ${ENCR_PUBLIC_KEY}
+        cache:
+          id: cache
+          config:
+            addr: ${REDIS_ADDR}
+        payloadStore:
+          id: payloadstore
+          config:
+            ttl: "24h"
+            indexTTL: "25h"
+            maxBodyBytes: "1048576"
+            storeBody: "false"
+            storeSignature: "true"
+            compress: "true"
+        schemaValidator:
+          id: schemav2validator
+          config:
+            type: "file"
+            location: "./config/sygnal/sygnal-coordination-apis.yaml"
+            cacheTTL: "3600"
+            extendedSchema_enabled: "false"
+        signValidator:
+          id: signvalidator
+        signer:
+          id: signer
+        router:
+          id: router
+          config:
+            routingConfig: ./config/routing/sygnal-caller.yaml
+        middleware:
+          - id: reqpreprocessor
+            config:
+              contextKeys: transactionId,messageId
+              role: bap
+      steps:
+        - validateSchema
+        - addRoute
+        - sign
+        - storePayload
+        - validateAckSign

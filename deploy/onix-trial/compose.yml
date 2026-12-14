@@ -1,0 +1,126 @@
+# Step 0 ONIX trial: two facilities, A (seeker) and B (provider), each with one ONIX v1.9.4 process
+# carrying all six modules (D-22), a Redis, and a stub behind it. An OpenTelemetry Collector stands
+# in for beckn-cce-converter and receives both audit exports. See README.md.
+#
+#   docker compose up -d
+#   docker compose run --rm trial check all
+#
+# Nothing is published on the host: the checks run inside this network (service "trial").
+
+name: onix-trial
+
+x-onix: &onix
+  image: fidedocker/onix-adapter:1.9.4
+  command: ["./server", "--config=/app/config/onix.yaml"]
+  restart: unless-stopped
+  environment:
+    # ONIX's OTLP exporter uses TLS by default, and otelsetup has no setting for it: without these
+    # the export to a plaintext receiver fails ("tls: first record does not look like a TLS
+    # handshake"). Found in the smoke run; see docs/reports/step-0-onix-trial.md.
+    OTEL_EXPORTER_OTLP_INSECURE: "true"
+    OTEL_EXPORTER_OTLP_LOGS_INSECURE: "true"
+
+x-render: &render
+  image: python:3.12-alpine
+  env_file: .env
+  restart: "no"
+
+x-stub: &stub
+  image: python:3.12-alpine
+  command: ["python", "/kit/stub/stub.py"]
+  volumes:
+    - ./:/kit:ro
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9000/_health')"]
+    interval: 5s
+    retries: 10
+
+x-redis: &redis
+  image: redis:7.4-alpine
+  command: ["redis-server", "--save", "", "--appendonly", "no"]
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+    interval: 5s
+    retries: 10
+
+services:
+  # ---------------------------------------------------------------- facility A
+  render-a:
+    <<: *render
+    command: ["python", "/kit/trial.py", "render", "a", "/rendered"]
+    volumes:
+      - ./:/kit:ro
+      - rendered-a:/rendered
+
+  redis-a: *redis
+
+  stub-a:
+    <<: *stub
+    environment:
+      STUB_NAME: stub-a
+
+  onix-a:
+    <<: *onix
+    depends_on:
+      render-a: { condition: service_completed_successfully }
+      redis-a: { condition: service_healthy }
+      stub-a: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+    volumes:
+      - rendered-a:/app/config
+      - ../../docs/contracts/sygnal:/app/config/sygnal:ro
+      - ../../docs/contracts/onix/audit-fields.yaml:/app/config/audit-fields.yaml:ro
+      - ${HEALTH_SCHEMA_DIR:?set HEALTH_SCHEMA_DIR in .env}:/app/config/schema:ro
+
+  # ---------------------------------------------------------------- facility B
+  render-b:
+    <<: *render
+    command: ["python", "/kit/trial.py", "render", "b", "/rendered"]
+    volumes:
+      - ./:/kit:ro
+      - rendered-b:/rendered
+
+  redis-b: *redis
+
+  stub-b:
+    <<: *stub
+    environment:
+      STUB_NAME: stub-b
+
+  onix-b:
+    <<: *onix
+    depends_on:
+      render-b: { condition: service_completed_successfully }
+      redis-b: { condition: service_healthy }
+      stub-b: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+    volumes:
+      - rendered-b:/app/config
+      - ../../docs/contracts/sygnal:/app/config/sygnal:ro
+      - ../../docs/contracts/onix/audit-fields.yaml:/app/config/audit-fields.yaml:ro
+      - ${HEALTH_SCHEMA_DIR:?set HEALTH_SCHEMA_DIR in .env}:/app/config/schema:ro
+
+  # ---------------------------------------------------------------- audit export
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.111.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    user: "0"   # writes to the audit-out volume
+    volumes:
+      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
+      - audit-out:/out
+
+  # ---------------------------------------------------------------- checks
+  trial:
+    image: python:3.12-alpine
+    profiles: [tools]
+    entrypoint: ["python", "/kit/trial.py"]
+    env_file: .env
+    volumes:
+      - ./:/kit:ro
+      - ../../docs/contracts:/contracts:ro
+      - audit-out:/out:ro
+
+volumes:
+  rendered-a:
+  rendered-b:
+  audit-out:

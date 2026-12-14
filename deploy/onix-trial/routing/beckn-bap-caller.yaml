@@ -1,0 +1,15 @@
+# bapTxnCaller /bap/caller/<action>: requests this facility sends as seeker go to the provider named in
+# the message, context.bppUri. From deploy-scripts-sygnal routing-BAPCaller.yaml.
+routingRules:
+  - version: "2.0.0"
+    targetType: "bpp"
+    endpoints:
+      - select
+      - init
+      - confirm
+      - status
+      - cancel
+      - support
+      - track
+      - update
+      - rate

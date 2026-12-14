@@ -1,0 +1,17 @@
+# bppTxnReceiver /bpp/receiver/<action>: requests from the network go to the facility's stub, which
+# records them. The router appends the action to the URL: <stub>/beckn/confirm.
+routingRules:
+  - version: "2.0.0"
+    targetType: "url"
+    target:
+      url: "${STUB_URL}/beckn"
+    endpoints:
+      - select
+      - init
+      - confirm
+      - status
+      - cancel
+      - support
+      - track
+      - update
+      - rate
