@@ -136,7 +136,7 @@ The expression from the example above, laid out:
 
 When a plan is stored, the protocol service parses it and runs its existing checks: every action has a unique `id` and the `step` type, every trigger has a condition, every `relatedAction` uses `after-end`, and `tolerance-days` is only on required steps. If a plan fails, it is refused and nothing is stored. The protocol service knows nothing of the `cce-edge-` extensions or of the hand-off event.
 
-The rules below are the edge's own. `contracts/tools/check.py` applies them, and every plan is checked with it before it is posted. The edge does not check them again (L-14).
+The rules below are the edge's own. The edge's build tests apply them to every plan in `contracts/examples/plans/`, in CI, and only plans from the repository are posted. The edge does not check them when a plan is posted (L-14).
 
 | Id | Rule |
 |---|---|

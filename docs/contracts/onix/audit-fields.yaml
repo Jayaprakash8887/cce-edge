@@ -3,7 +3,7 @@
 # Specified in beckn-cce-converter.md section 7.
 #
 # Each hand-off action lists exactly the message paths the converter reads
-# (beckn-cce-converter.md section 4). contracts/tools/check.py checks this.
+# (beckn-cce-converter.md section 4). The converter's build tests check this.
 #
 # If this file is missing or invalid when ONIX starts, ONIX logs a warning and
 # exports every message in full. The converter still reads only the listed
