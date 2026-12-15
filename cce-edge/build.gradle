@@ -42,6 +42,13 @@ dependencies {
     annotationProcessor 'org.projectlombok:lombok'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    // The migration test runs db/edge against a real PostgreSQL 16, never H2: the schema depends on
+    // partial indexes and on CREATE INDEX CONCURRENTLY (N-6). Versions come from Spring Boot's BOM.
+    testImplementation 'org.flywaydb:flyway-core'
+    testImplementation 'org.flywaydb:flyway-database-postgresql'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
+    testRuntimeOnly 'org.postgresql:postgresql'
     // Gradle 9 no longer puts the JUnit Platform launcher on the test classpath itself.
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
@@ -53,6 +60,10 @@ tasks.named('bootJar') {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // EdgeMigrationsIT compares db/edge with the services' migrations, so moving a submodule reruns it.
+    inputs.files(fileTree('libs') { include '*/src/main/resources/db/migration/*.sql' })
+        .withPropertyName('sourceMigrations')
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // Each pinned repository must reach the edge as a plain jar of its classes. A boot jar keeps its

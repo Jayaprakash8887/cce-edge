@@ -109,6 +109,7 @@ The matcher's and SLA service's existing keys keep their meaning and defaults. T
 | `spring.datasource.hikari.connection-timeout` | `3000` | Milliseconds to wait for a database connection. Below the converter's `edge.timeout` (`PT5S`), so that a database outage is answered `503` and the converter retries and dead-letters the event (CR-14), instead of timing out (AT-10) |
 | `cce.sla.poll-interval-ms`, `cce.sla.batch-size`, `cce.sla.max-backoff-seconds` | `5000`, `100`, `3600` | As in the SLA service |
 | `spring.flyway.locations` | `classpath:db/edge` | The edge's own migrations (C-4) |
+| `spring.flyway.mixed`, `spring.flyway.postgresql.transactional-lock` | `true`, `false` | V5 runs `CREATE INDEX CONCURRENTLY`, which PostgreSQL refuses inside a transaction and which waits for every open transaction to end. `mixed` runs V5 outside a transaction, as the matcher does. Flyway's transactional lock holds a transaction open for the whole run, so with it V5 waits forever (C-4) |
 | `cce.protocol.refresh-interval-ms` | `60000` | As in the matcher. Also how soon a posted plan applies ([plan-definition.md](plan-definition.md) section 7) |
 
 ## 5. Database
