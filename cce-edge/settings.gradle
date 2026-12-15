@@ -1,0 +1,10 @@
+rootProject.name = 'cce-edge'
+
+// The three services and the library they share, used unchanged as libraries (D-1). Each is a git
+// submodule under libs/, pinned at release-2.1.0. Each service includes '../cce-common-util' in its
+// own settings, which here is libs/cce-common-util, so Gradle finds one cce-common-util for all four.
+// A build that depends on a service gets its plain jar (cce-edge-service.md section 2).
+includeBuild 'libs/cce-common-util'
+includeBuild 'libs/cce-matcher-service'
+includeBuild 'libs/cce-step-sla-service'
+includeBuild 'libs/cce-protocol-service'

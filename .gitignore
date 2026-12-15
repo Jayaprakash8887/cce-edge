@@ -1,1 +1,13 @@
 artifacts/
+
+# Step 0 ONIX check files, kept locally only
+deploy/onix-trial/
+docs/reports/step-0-onix-trial.md
+
+# Local settings with private keys
+.env
+__pycache__/
+
+# Gradle
+.gradle/
+build/

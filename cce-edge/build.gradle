@@ -1,0 +1,89 @@
+// ==============================================================================
+// cce-edge
+// ==============================================================================
+// One Spring Boot application that runs cce-matcher-service, cce-step-sla-service and
+// cce-protocol-service as libraries, with no change to their code (D-1). The four pinned
+// repositories come from libs/ through includeBuild (settings.gradle). Versions follow the
+// services' own builds at release-2.1.0, so the edge and the services agree on Spring Boot.
+// ==============================================================================
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.2.0'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'org.openphc.cce'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+configurations {
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// The four repositories, by the coordinates their builds declare. includeBuild substitutes each
+// with its project's plain jar; nothing is published.
+def pinnedLibraries = ['cce-common-util', 'cce-matcher-service', 'cce-step-sla-service', 'cce-protocol-service']
+
+dependencies {
+    pinnedLibraries.each { implementation "org.openphc.cce:${it}" }
+
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    // Gradle 9 no longer puts the JUnit Platform launcher on the test classpath itself.
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Off until PR-03 adds the application class (C-1): a boot jar needs a main class.
+tasks.named('bootJar') {
+    enabled = false
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+// Each pinned repository must reach the edge as a plain jar of its classes. A boot jar keeps its
+// classes under BOOT-INF/, where the edge could not load them. Resolving the runtime classpath also
+// builds the four jars, so this check proves the composite build works.
+def runtimeJars = configurations.runtimeClasspath
+tasks.register('verifyPinnedLibraries') {
+    description = 'Checks that the four pinned repositories resolve as plain jars.'
+    group = 'verification'
+    inputs.files(runtimeJars)
+    def names = pinnedLibraries
+    doLast {
+        names.each { name ->
+            def jar = runtimeJars.files.find { it.name.startsWith("${name}-") && it.name.endsWith('.jar') }
+            if (jar == null) {
+                throw new GradleException("${name} is not on the runtime classpath")
+            }
+            new java.util.zip.ZipFile(jar).withCloseable { zip ->
+                def entries = zip.entries().toList()*.name
+                if (entries.any { it.startsWith('BOOT-INF/') }) {
+                    throw new GradleException("${jar.name} is a boot jar, not a plain jar")
+                }
+                if (!entries.any { it.startsWith('org/openphc/cce/') && it.endsWith('.class') }) {
+                    throw new GradleException("${jar.name} has no org.openphc.cce classes")
+                }
+            }
+            logger.lifecycle("${name}: ${jar.name}")
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('verifyPinnedLibraries')
+}
