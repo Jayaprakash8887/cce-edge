@@ -42,7 +42,19 @@ git submodule update --init
 ./gradlew dependencies --configuration runtimeClasspath   # each one shows as "-> project ':<name>'"
 ```
 
-The services' own tests run in their own repositories, not here.
+The services' own tests run in their own repositories, not here. The edge's tests start PostgreSQL 16 in Docker, through Testcontainers, so Docker must be running.
+
+## Running
+
+The edge needs PostgreSQL and nothing else: no Kafka broker. It builds its schema in an empty database at start, from `src/main/resources/db/edge`. Configuration comes only from the environment; `DB_PASSWORD` has no default.
+
+```
+./gradlew bootJar
+docker build -t cce-edge .
+docker run -p 8090:8090 -e DB_HOST=<host> -e DB_PASSWORD=<password> cce-edge
+```
+
+`DB_PORT`, `DB_NAME` and `DB_USERNAME` default to `5432`, `ccedb` and `cce_user`. The other keys are in `src/main/resources/application.yml`. `GET /actuator/health` answers once the application has started.
 
 ## Moving the pin
 
