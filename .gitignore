@@ -11,3 +11,6 @@ __pycache__/
 # Gradle
 .gradle/
 build/
+
+
+.vscode/
