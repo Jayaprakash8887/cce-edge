@@ -1,0 +1,28 @@
+# Checks the contracts in docs/contracts with docs/contracts/tools/check.py.
+# Removed in PR-14b, once the edge's and the converter's tests check everything check.py does.
+name: contracts
+
+on:
+  push:
+    branches: [main, demo]
+    paths:
+      - 'docs/contracts/**'
+      - '.github/workflows/contracts.yml'
+  pull_request:
+    paths:
+      - 'docs/contracts/**'
+      - '.github/workflows/contracts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'jsonschema>=4,<5' PyYAML
+      - run: python docs/contracts/tools/check.py

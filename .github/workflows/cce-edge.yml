@@ -1,0 +1,40 @@
+# Builds and tests cce-edge, with the four pinned repositories from its submodules.
+# Also runs when docs/contracts changes, because the edge's tests read the contracts.
+name: cce-edge
+
+on:
+  push:
+    branches: [main, demo]
+    paths:
+      - 'cce-edge/**'
+      - 'docs/contracts/**'
+      - '.gitmodules'
+      - '.github/workflows/cce-edge.yml'
+  pull_request:
+    paths:
+      - 'cce-edge/**'
+      - 'docs/contracts/**'
+      - '.gitmodules'
+      - '.github/workflows/cce-edge.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cce-edge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      # Also validates the Gradle wrapper jar against Gradle's published checksums.
+      - uses: gradle/actions/setup-gradle@v4
+      # Docker is available on ubuntu-latest, for the Testcontainers tests of later PRs.
+      - run: ./gradlew build
