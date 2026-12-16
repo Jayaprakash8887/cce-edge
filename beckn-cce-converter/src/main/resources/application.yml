@@ -1,0 +1,40 @@
+# ==============================================================================
+# beckn-cce-converter — configuration (docs/beckn-cce-converter.md section 8)
+# ==============================================================================
+# The defaults of section 8 are in ConverterProperties; this file names the keys that are set per
+# installation. Secrets come from the environment, never from this file or the image.
+#
+# Required, and the converter does not start without them:
+#   converter.participants[].participantId   e.g. CONVERTER_PARTICIPANTS_0_PARTICIPANTID=hmis-a.example.org
+#   edge.apiKey                              EDGE_API_KEY, the edge's CCE_EDGE_INTAKE_API_KEY
+# edge.url defaults to http://cce-edge:8090/edge/v1/events; EDGE_URL sets another.
+# ==============================================================================
+
+spring:
+  application:
+    name: beckn-cce-converter
+  main:
+    banner-mode: off
+
+edge:
+  url: ${EDGE_URL:http://cce-edge:8090/edge/v1/events}
+  # Empty when EDGE_API_KEY is unset, so that the check refuses it. Without the empty default the
+  # placeholder's own text would be taken as the key.
+  apiKey: ${EDGE_API_KEY:}
+
+# Actuator: health and the metrics of section 9. Not the OTLP ports.
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: beckn-cce-converter

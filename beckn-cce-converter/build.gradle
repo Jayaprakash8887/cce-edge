@@ -1,0 +1,63 @@
+// ==============================================================================
+// beckn-cce-converter
+// ==============================================================================
+// Takes ONIX's audit records over OTLP and posts a CloudEvent per referral hand-off to cce-edge
+// (docs/beckn-cce-converter.md). Java 21 and Spring Boot 4.2, as the edge (D-11, N-1). It keeps no
+// database and does not depend on the CCE repositories.
+// ==============================================================================
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.2.0'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'org.openphc.cce'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+configurations {
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Actuator: health and the metrics of section 9, served over HTTP.
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+
+    // The OTLP logs service, over gRPC (section 2).
+    implementation platform("io.grpc:grpc-bom:${grpcVersion}")
+    implementation 'io.grpc:grpc-netty-shaded'
+    implementation 'io.grpc:grpc-protobuf'
+    implementation 'io.grpc:grpc-stub'
+    implementation "io.opentelemetry.proto:opentelemetry-proto:${opentelemetryProtoVersion}"
+
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    // Gradle 9 no longer puts the JUnit Platform launcher on the test classpath itself.
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// One fixed name, so the Dockerfile copies the boot jar without knowing the version.
+tasks.named('bootJar') {
+    archiveFileName = 'beckn-cce-converter.jar'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}

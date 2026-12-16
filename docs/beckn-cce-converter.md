@@ -186,6 +186,7 @@ Before step 2 of the build order ([cce-edge-service.md](cce-edge-service.md) sec
 | `edge.lanes` | `8` | Number of delivery lanes, that is the most posts in progress at once (CR-13) |
 | `edge.maxAttempts`, `edge.initialBackoff` | `5`, `PT0.5S` | CR-14 |
 | `edge.deadLetterDir` | `/var/lib/beckn-cce-converter/dead-letter` | CR-15 |
+| `server.port` | `8080` | Actuator: health, and the metrics of section 9. Separate from the OTLP ports |
 
 The converter does not start without at least one participant, an edge URL and a key.
 
