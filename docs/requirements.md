@@ -10,7 +10,7 @@
 | R-2 | The converter uses only request records of referral hand-offs of the served participant | CR-3, CR-4, CR-6, CR-7 |
 | R-3 | The converter builds a hand-off event from the fixed fields of section 4 of that file, copying the values as ONIX exported them | CR-11; A-9 |
 | R-4 | The converter converts each hand-off event to the matcher's `CloudEventMessage` format | Section 5 of that file |
-| R-5 | The converter posts events to the edge one at a time, in the order ONIX exported them. It retries a failed post, writes an event the edge cannot process to a dead-letter file, and answers ONIX only after delivery | CR-2, CR-13 to CR-15 |
+| R-5 | The converter posts each export's events to the edge while it handles the export, in the export's order, with no queue of its own. It retries a failed post, writes an event the edge cannot process to a dead-letter file, and answers ONIX only after delivery | CR-2, CR-13 to CR-15 |
 
 ### 1.2 Intake
 
@@ -62,7 +62,7 @@
 | N-1 | Java 21, Spring Boot 4.2.x, Jackson 3 and PostgreSQL 16, as the reused services at `release-2.1.0`. The converter uses the same stack |
 | N-2 | Pilot scale: up to 10 hand-off events a second per installation, and up to 10 active plans |
 | N-3 | A hand-off event changes the referral's steps within 2 seconds of ONIX exporting it, at pilot scale |
-| N-9 | Delivery keeps up with the pilot. One converter posting one event at a time delivers about 20 events a second, twice N-2. Beyond that, parallel delivery is recorded for later ([decisions.md](decisions.md) section 4, D-27) |
+| N-9 | Delivery keeps pace with ONIX. The converter posts each export's events as the export arrives, so it sends events to the edge at the rate ONIX exports them. Posting one export's events several at once is recorded for later ([decisions.md](decisions.md) section 4) |
 | N-4 | A breach is detected within `cce.sla.poll-interval-ms` of the deadline, and its flag is queued within `cce.edge.notifier.interval` after that. With the defaults, that is within 20 seconds |
 | N-5 | More than one edge replica may run on one database. The SLA evaluator, the notifier and the outbox claim work with `FOR UPDATE SKIP LOCKED`, and C-11 guards enrolment. A pilot runs one replica |
 | N-6 | The edge's tests cover its own code ([cce-edge-service.md](cce-edge-service.md) section 3), the referral plans and the notifier's rules, and run against PostgreSQL, because they depend on the partial index and on `SKIP LOCKED`. The reused services' test suites run in their own repositories |
