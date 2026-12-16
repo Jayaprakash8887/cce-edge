@@ -15,11 +15,6 @@ spring:
     name: beckn-cce-converter
   main:
     banner-mode: off
-  # POST /v1/logs answers only when the export's events are delivered (CR-2), which can take about
-  # 30 seconds (CR-14). Spring's default would give up at 30 seconds with a 503.
-  mvc:
-    async:
-      request-timeout: 60s
 
 edge:
   url: ${EDGE_URL:http://cce-edge:8090/edge/v1/events}

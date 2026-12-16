@@ -47,15 +47,15 @@ dependencies {
     implementation 'io.grpc:grpc-protobuf'
     implementation 'io.grpc:grpc-stub'
     implementation "io.opentelemetry.proto:opentelemetry-proto:${opentelemetryProtoVersion}"
-    // The OTLP JSON encoding of POST /v1/logs. Its version comes from Boot's protobuf BOM, the same
-    // as protobuf-java's.
-    implementation 'com.google.protobuf:protobuf-java-util'
 
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
     annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    // Reads the test fixtures, OTLP exports kept in the OTLP JSON encoding. Its version comes from
+    // Boot's protobuf BOM, the same as protobuf-java's.
+    testImplementation 'com.google.protobuf:protobuf-java-util'
     // Gradle 9 no longer puts the JUnit Platform launcher on the test classpath itself.
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

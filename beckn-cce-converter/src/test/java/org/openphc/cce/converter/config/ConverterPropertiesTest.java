@@ -34,7 +34,6 @@ class ConverterPropertiesTest {
             ConverterProperties properties = context.getBean(ConverterProperties.class);
 
             assertThat(properties.converter().otlp().grpcPort()).isEqualTo(4317);
-            assertThat(properties.converter().otlp().httpPort()).isEqualTo(4318);
             assertThat(properties.converter().handoffActions())
                     .containsExactly("confirm", "on_confirm", "on_status", "on_update", "cancel");
             assertThat(properties.converter().participantId()).isEqualTo("hmis-a.example.org");
@@ -65,8 +64,7 @@ class ConverterPropertiesTest {
             "converter.participantId=                    | converter.participantId",
             "edge.maxAttempts=0                          | edge.maxAttempts",
             "edge.timeout=0s                             | edge.timeout",
-            "converter.otlp.grpcPort=0                   | converter.otlp.grpcPort",
-            "converter.otlp.httpPort=-1                  | converter.otlp.httpPort"})
+            "converter.otlp.grpcPort=0                   | converter.otlp.grpcPort"})
     void refusesToStartWithAnInvalidValue(String setting, String key) {
         runner.withPropertyValues(PARTICIPANT, API_KEY, setting.strip()).run(context -> assertRefused(context, key));
     }

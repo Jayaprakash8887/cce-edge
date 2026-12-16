@@ -27,8 +27,8 @@ USER cce
 # Dead letters (CR-15) outlive the container, for an operator to replay.
 VOLUME /var/lib/beckn-cce-converter/dead-letter
 
-# 4317: OTLP over gRPC. 4318: OTLP over HTTP. 8080: actuator, health and metrics.
-EXPOSE 4317 4318 8080
+# 4317: OTLP over gRPC. 8080: actuator, health and metrics.
+EXPOSE 4317 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD ["/usr/bin/wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8080/actuator/health"]

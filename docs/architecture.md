@@ -182,6 +182,6 @@ Controls for R-27, by layer:
 |---|---|---|
 | Language, framework | Java 21, Spring Boot 4.2.x, Jackson 3, Gradle | As the reused services at `release-2.1.0` |
 | Database | PostgreSQL 16 | As the reused services |
-| Converter | Java 21, Spring Boot, `grpc-java` with the `opentelemetry-proto` stubs for OTLP gRPC; Spring MVC for OTLP/HTTP JSON | Recommendation. Same stack as the edge, one team |
+| Converter | Java 21, Spring Boot, `grpc-java` with the `opentelemetry-proto` stubs for OTLP gRPC | Recommendation. Same stack as the edge, one team |
 | Expressions | Apache Johnzon JSON logic 2.0.2, through `FhirExpressionEvaluator`'s `text/jsonlogic` branch | Already used by the matcher |
 | HAPI FHIR | Parses the plans, in the protocol service and the matcher. It parses no event | D-3, D-9 |
