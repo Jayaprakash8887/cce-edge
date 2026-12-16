@@ -1,0 +1,105 @@
+# ==============================================================================
+# cce-edge — application configuration (C-3)
+# ==============================================================================
+# Each service's jar carries its own application.yml, but Spring Boot reads only the first one on
+# the classpath, which is this one. So this file holds every key the three services read: the
+# matcher's, the SLA service's cce.sla.* keys, and the keys they share. Values follow the services'
+# release-2.1.0 files unless a comment says otherwise. The edge's own cce.edge.* keys (cce-edge-service.md
+# section 4) are added with the code that reads them.
+#
+# No spring.kafka.* or cce.kafka.* keys: the edge has no broker (C-12, R-7).
+#
+# Keys and credentials come from the environment, never from this file (N-7): DB_PASSWORD has no default.
+# ==============================================================================
+
+server:
+  port: ${SERVER_PORT:8090}
+
+spring:
+  application:
+    name: cce-edge
+
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration
+      - org.springframework.boot.kafka.autoconfigure.metrics.KafkaMetricsAutoConfiguration
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:ccedb}
+    username: ${DB_USERNAME:cce_user}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      # Below the converter's edge.timeout (PT5S): a database outage is answered 503, so the converter
+      # retries and dead-letters the event instead of timing out (CR-14, AT-10). The services use 30000.
+      connection-timeout: ${DB_CONNECTION_TIMEOUT:3000}
+      idle-timeout: ${DB_IDLE_TIMEOUT:600000}
+      max-lifetime: ${DB_MAX_LIFETIME:1800000}
+
+  jpa:
+    hibernate:
+      # As the SLA service: the entities of all three services are checked against the schema at start.
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        # The SLA service's batching, which its sweep relies on.
+        jdbc:
+          time_zone: UTC
+          batch_size: 25
+        order_inserts: true
+        order_updates: true
+
+  # One Flyway history, from the edge's own migrations (C-4). The edge starts from an empty database,
+  # so none of the services' baseline settings apply.
+  flyway:
+    enabled: true
+    locations: classpath:db/edge
+    # V5 runs CREATE INDEX CONCURRENTLY, which PostgreSQL refuses inside a transaction and which waits
+    # for every open transaction to end. mixed runs V5 outside a transaction. Flyway's transactional
+    # lock would hold a transaction open for the whole run, so with it V5 would wait forever.
+    mixed: true
+    postgresql:
+      transactional-lock: false
+
+cce:
+  protocol:
+    # Matcher and SLA service: parsed plan definitions held in memory.
+    parsed-cache-size: ${CCE_PARSED_PROTOCOL_CACHE_SIZE:256}
+    # Matcher: how often its caches are reconciled with the plan definitions the protocol service
+    # writes. Also how soon a posted plan applies (plan-definition.md section 7).
+    refresh-interval-ms: ${CCE_PROTOCOL_REFRESH_INTERVAL_MS:60000}
+  intelligence:
+    # Read by the trigger producer's constructor. The edge's producer sends nothing (C-12).
+    publish-confirm-timeout-ms: ${CCE_PUBLISH_CONFIRM_TIMEOUT_MS:5000}
+  step-groups:
+    # Matcher: the time zone in which a calendar-day step group counts its days.
+    calendar-zone: ${CCE_CALENDAR_ZONE:UTC}
+  sla:
+    # The SLA evaluator's sweep.
+    poll-interval-ms: ${CCE_SLA_POLL_INTERVAL_MS:5000}
+    batch-size: ${CCE_SLA_BATCH_SIZE:100}
+    instance-id: ${CCE_SLA_INSTANCE_ID:${HOSTNAME:local}}
+    max-backoff-seconds: ${CCE_SLA_MAX_BACKOFF_SECONDS:3600}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: cce-edge
+
+logging:
+  level:
+    root: INFO
+    org.apache.kafka: WARN
+    org.hibernate: WARN
+    org.openphc.cce: INFO

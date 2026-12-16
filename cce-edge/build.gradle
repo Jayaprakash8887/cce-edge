@@ -53,9 +53,9 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
-// Off until PR-03 adds the application class (C-1): a boot jar needs a main class.
+// One fixed name, so the Dockerfile copies the boot jar without knowing the version.
 tasks.named('bootJar') {
-    enabled = false
+    archiveFileName = 'cce-edge.jar'
 }
 
 tasks.named('test') {
