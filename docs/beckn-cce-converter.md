@@ -8,7 +8,7 @@ The converter keeps no database. It runs beside the ONIX of each installation: u
 
 ```mermaid
 flowchart LR
-  O["ONIX (Beckn modules)"] -->|"OTLP logs (gRPC :4317, or HTTP :4318)"| R["Receive an export"]
+  O["ONIX (Beckn modules)"] -->|"OTLP logs (gRPC :4317)"| R["Receive an export"]
   subgraph COL["beckn-cce-converter"]
     R --> F["Skip records (3.2)"]
     F --> X["Build the hand-off event (3.3)"]
@@ -21,7 +21,7 @@ flowchart LR
 
 ## 2. Input
 
-The converter implements the OTLP logs service, `opentelemetry.proto.collector.logs.v1.LogsService/Export`, over gRPC. This is what ONIX v1.9.4 uses. It also accepts `POST /v1/logs` (OTLP over HTTP, protobuf or JSON). That second listener lets an OpenTelemetry Collector with a disk queue sit in front of the converter later (L-1).
+The converter implements the OTLP logs service, `opentelemetry.proto.collector.logs.v1.LogsService/Export`, over gRPC. This is what ONIX v1.9.4 uses, and the only way it exports. An OpenTelemetry Collector placed in front of the converter later (L-1) would forward over gRPC too. OTLP over HTTP is recorded for later ([decisions.md](decisions.md) section 4).
 
 ONIX writes two records for each message: one for the request and one for the answer. The converter uses the request record only. It reads these items:
 
@@ -35,7 +35,7 @@ ONIX writes two records for each message: one for the request and one for the an
 | `parent_id` | attribute | `adapter`: the ONIX process that wrote the record, as `<role>:<subscriberId>:<podName>` (section 7). For operators only (D-30) |
 | `checkSum` | attribute | `evidenceHash`: SHA-256 of the request body |
 
-`timeUnixNano` and `http.response.status_code` are integers: a `fixed64` and an `intValue`. Over gRPC they arrive as numbers. The OTLP JSON encoding writes 64-bit integers as decimal strings, so the `POST /v1/logs` JSON reader takes both forms, as any OTLP JSON decoder does.
+`timeUnixNano` and `http.response.status_code` are integers: a `fixed64` and an `intValue`, and over gRPC they arrive as numbers. The OTLP JSON encoding, which an OpenTelemetry Collector's file exporter writes, shows them as decimal strings; the converter's test fixtures are kept in that form.
 
 ONIX writes a record for every request it handles, including one it refuses. A refused request's record carries the refusal status, such as `400` or `401`, and the body as it was received. Only a request whose body ONIX cannot read at all gets no record.
 
@@ -121,7 +121,7 @@ The converter has no queue of its own. It posts each export's events while it ha
 | Id | Rule |
 |---|---|
 | CR-13 | The converter posts all of an export's events at the same time, without waiting for one answer before it posts the next, and waits for every answer before it answers the export (CR-2). The events of exports in progress at the same time are posted at the same time too. Each post goes to `edge.url` (default `http://cce-edge:8090/edge/v1/events`), with `Content-Type: application/cloudevents+json` and the header `X-API-Key: <edge.apiKey>` |
-| CR-14 | The converter acts on the edge's answer. **`2xx`:** accepted, including a repeat. **`400`:** the edge cannot take the event; the converter writes it to the dead-letter file with reason `REJECTED` and goes on. **`401` or `403`:** the key is wrong and every event would fail; the export is failed as retryable and the alert metric is set. **`5xx`:** the edge could not process the event; the converter retries it up to `edge.maxAttempts` times, waiting longer each time from `edge.initialBackoff`, then writes it to the dead-letter file with reason `FAILED` and goes on. **Timeout** (no answer within `edge.timeout`): the edge is up but slow on this event; the converter retries it the same way as a `5xx`, then writes it to the dead-letter file with reason `TIMEOUT` and goes on. With the defaults, one slow event holds up ONIX's answer for its export for about 30 seconds at most; the export's other events are not held up. If the edge did process the event before the converter gave up, replaying it later does nothing, because the edge ignores it as a repeat. **Connection refused or edge unreachable:** the edge is not there; the converter retries the same way, and if every attempt fails, the export is failed as retryable (gRPC `UNAVAILABLE`, HTTP `503`), so that ONIX sends it again. Its other events are not dead-lettered, because ONIX will send them again; events of other exports are posted as usual. The edge ignores the events of that export it had already accepted, as repeats |
+| CR-14 | The converter acts on the edge's answer. **`2xx`:** accepted, including a repeat. **`400`:** the edge cannot take the event; the converter writes it to the dead-letter file with reason `REJECTED` and goes on. **`401` or `403`:** the key is wrong and every event would fail; the export is failed as retryable and the alert metric is set. **`5xx`:** the edge could not process the event; the converter retries it up to `edge.maxAttempts` times, waiting longer each time from `edge.initialBackoff`, then writes it to the dead-letter file with reason `FAILED` and goes on. **Timeout** (no answer within `edge.timeout`): the edge is up but slow on this event; the converter retries it the same way as a `5xx`, then writes it to the dead-letter file with reason `TIMEOUT` and goes on. With the defaults, one slow event holds up ONIX's answer for its export for about 30 seconds at most; the export's other events are not held up. If the edge did process the event before the converter gave up, replaying it later does nothing, because the edge ignores it as a repeat. **Connection refused or edge unreachable:** the edge is not there; the converter retries the same way, and if every attempt fails, the export is failed as retryable (gRPC `UNAVAILABLE`), so that ONIX sends it again. Its other events are not dead-lettered, because ONIX will send them again; events of other exports are posted as usual. The edge ignores the events of that export it had already accepted, as repeats |
 | CR-15 | The dead-letter file, `edge.deadLetterDir/events-<date>.jsonl`, holds one line per event: the CloudEvent, the reason, the last status and the time. After fixing the cause, an operator replays it with the converter's `replay-dead-letters` command. The command posts each line's CloudEvent to the edge again, in order |
 
 Throughput follows ONIX: each export's events are posted as the export arrives. ONIX's audit exporter uses OpenTelemetry's default batching, one export a second of up to 512 records, so at the pilot's 10 events a second (N-2) an export puts about 10 posts in progress at once. A much larger export puts as many posts in progress, more than the edge's web and database pools can serve together; the extra posts wait on the edge, and those that wait past `edge.timeout` are retried (CR-14). An edge that is slow on one event holds up ONIX's answer for that export for about 30 seconds at most, after which the slow event is dead-lettered (CR-14). A `TIMEOUT` dead letter replayed later reaches the edge after the referral's later events, as with any replay (L-13).
@@ -176,7 +176,6 @@ Before step 2 of the build order ([cce-edge-service.md](cce-edge-service.md) sec
 | Key | Default | Meaning |
 |---|---|---|
 | `converter.otlp.grpcPort` | `4317` | OTLP gRPC listener |
-| `converter.otlp.httpPort` | `4318` | OTLP/HTTP listener; `0` turns it off |
 | `converter.handoffActions` | `confirm, on_confirm, on_status, on_update, cancel` | CR-6 |
 | `converter.participantId` | none, required | The served facility's subscriber id, the same for Beckn and Sygnal (D-24). One per installation (D-31) |
 | `edge.url`, `edge.apiKey`, `edge.timeout` | `http://cce-edge:8090/edge/v1/events`, required, `PT5S` | CR-13 |

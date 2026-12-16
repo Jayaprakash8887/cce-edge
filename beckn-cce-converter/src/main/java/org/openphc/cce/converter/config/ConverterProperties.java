@@ -42,9 +42,7 @@ public record ConverterProperties(
 
     public record Otlp(
             /** The OTLP gRPC listener. */
-            @DefaultValue("4317") @Min(1) @Max(65535) int grpcPort,
-            /** The OTLP/HTTP listener; 0 turns it off. */
-            @DefaultValue("4318") @Min(0) @Max(65535) int httpPort) {
+            @DefaultValue("4317") @Min(1) @Max(65535) int grpcPort) {
     }
 
     public record Edge(

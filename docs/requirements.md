@@ -6,7 +6,7 @@
 
 | Id | Requirement | Detail |
 |---|---|---|
-| R-1 | The converter receives ONIX's audit log export over OTLP gRPC, and over OTLP/HTTP when that listener is on | [beckn-cce-converter.md](beckn-cce-converter.md) section 2 |
+| R-1 | The converter receives ONIX's audit log export over OTLP gRPC | [beckn-cce-converter.md](beckn-cce-converter.md) section 2 |
 | R-2 | The converter uses only request records of referral hand-offs of the served participant | CR-3, CR-4, CR-6, CR-7 |
 | R-3 | The converter builds a hand-off event from the fixed fields of section 4 of that file, copying the values as ONIX exported them | CR-11; A-9 |
 | R-4 | The converter converts each hand-off event to the matcher's `CloudEventMessage` format | Section 5 of that file |

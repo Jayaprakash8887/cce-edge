@@ -1,0 +1,517 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "device_id",
+            "value": {
+              "stringValue": "onix-a"
+            }
+          },
+          {
+            "key": "domain",
+            "value": {
+              "stringValue": ""
+            }
+          },
+          {
+            "key": "eid",
+            "value": {
+              "stringValue": "AUDIT"
+            }
+          },
+          {
+            "key": "environment",
+            "value": {
+              "stringValue": "trial"
+            }
+          },
+          {
+            "key": "onix.build.commit",
+            "value": {
+              "stringValue": "8c71a8c"
+            }
+          },
+          {
+            "key": "onix.build.date",
+            "value": {
+              "stringValue": "2026-11-14T05:57:17Z"
+            }
+          },
+          {
+            "key": "onix.build.tree_state",
+            "value": {
+              "stringValue": "clean"
+            }
+          },
+          {
+            "key": "producer",
+            "value": {
+              "stringValue": "trial-a.example.org"
+            }
+          },
+          {
+            "key": "producerType",
+            "value": {
+              "stringValue": "bap"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "onix-a"
+            }
+          },
+          {
+            "key": "service.version",
+            "value": {
+              "stringValue": "v1.9.4"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "Beckn_ONIX"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "1797414390777234948",
+              "observedTimeUnixNano": "1797414390777235073",
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "{\"context\":{\"action\":\"on_status\",\"bapId\":\"trial-b.example.org\",\"bppId\":\"trial-a.example.org\",\"messageId\":\"355de340-b8f1-4b8b-b065-d96716931c04\",\"transactionId\":\"212d4dcf-d41d-4565-85ff-9829723074fa\"},\"message\":{\"contract\":{\"contractAttributes\":{\"clinicalUrgencyTier\":\"ROUTINE\",\"coordinationId\":\"trial-referral-212d4dcf-d41d-4565-85ff-9829723074fa\",\"lifecycleState\":\"ACTIVE\"},\"id\":\"trial-contract-212d4dcf-d41d-4565-85ff-9829723074fa\",\"status\":{\"code\":\"ACTIVE\"}}}}"
+              },
+              "attributes": [
+                {
+                  "key": "checkSum",
+                  "value": {
+                    "stringValue": "9a0a5dc6d6428b2867beccf35ca13f027c99a067ee0953b759f92ba337df9039"
+                  }
+                },
+                {
+                  "key": "log_uuid",
+                  "value": {
+                    "stringValue": "931cdc10-91c6-41ff-a014-4336a79742f3"
+                  }
+                },
+                {
+                  "key": "transaction_id",
+                  "value": {
+                    "stringValue": "212d4dcf-d41d-4565-85ff-9829723074fa"
+                  }
+                },
+                {
+                  "key": "message_id",
+                  "value": {
+                    "stringValue": "355de340-b8f1-4b8b-b065-d96716931c04"
+                  }
+                },
+                {
+                  "key": "parent_id",
+                  "value": {
+                    "stringValue": "bap:trial-a.example.org:onix-a"
+                  }
+                },
+                {
+                  "key": "audit.direction",
+                  "value": {
+                    "stringValue": "request"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "http.request.error",
+                  "value": {
+                    "stringValue": ""
+                  }
+                },
+                {
+                  "key": "sender.id",
+                  "value": {
+                    "stringValue": "trial-a.example.org"
+                  }
+                },
+                {
+                  "key": "receiver.id",
+                  "value": {
+                    "stringValue": "trial-b.example.org"
+                  }
+                }
+              ],
+              "traceId": "",
+              "spanId": ""
+            },
+            {
+              "timeUnixNano": "1797414390777276121",
+              "observedTimeUnixNano": "1797414390777276229",
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "{}"
+              },
+              "attributes": [
+                {
+                  "key": "checkSum",
+                  "value": {
+                    "stringValue": "065429c374d4159a05e6561fd7ad1b22d28fd73ec7bc5c0f3527dfdbd8562137"
+                  }
+                },
+                {
+                  "key": "log_uuid",
+                  "value": {
+                    "stringValue": "59f1deee-8d6a-481f-8cbe-eb88130eed7a"
+                  }
+                },
+                {
+                  "key": "transaction_id",
+                  "value": {
+                    "stringValue": "212d4dcf-d41d-4565-85ff-9829723074fa"
+                  }
+                },
+                {
+                  "key": "message_id",
+                  "value": {
+                    "stringValue": "355de340-b8f1-4b8b-b065-d96716931c04"
+                  }
+                },
+                {
+                  "key": "parent_id",
+                  "value": {
+                    "stringValue": "bap:trial-a.example.org:onix-a"
+                  }
+                },
+                {
+                  "key": "audit.direction",
+                  "value": {
+                    "stringValue": "response"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "http.request.error",
+                  "value": {
+                    "stringValue": ""
+                  }
+                },
+                {
+                  "key": "sender.id",
+                  "value": {
+                    "stringValue": "trial-a.example.org"
+                  }
+                },
+                {
+                  "key": "receiver.id",
+                  "value": {
+                    "stringValue": "trial-b.example.org"
+                  }
+                }
+              ],
+              "traceId": "",
+              "spanId": ""
+            },
+            {
+              "timeUnixNano": "1797414390779003942",
+              "observedTimeUnixNano": "1797414390779004006",
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "{\"context\":{\"action\":\"on_confirm\",\"bapId\":\"trial-a.example.org\",\"bppId\":\"trial-b.example.org\",\"messageId\":\"f193ba3c-a4c5-43ad-9a10-b940fa8e6e11\",\"transactionId\":\"212d4dcf-d41d-4565-85ff-9829723074fa\"},\"message\":{\"contract\":{\"contractAttributes\":{\"clinicalUrgencyTier\":\"ROUTINE\",\"coordinationId\":\"trial-referral-212d4dcf-d41d-4565-85ff-9829723074fa\",\"lifecycleState\":\"ACTIVE\"},\"id\":\"trial-contract-212d4dcf-d41d-4565-85ff-9829723074fa\",\"status\":{\"code\":\"ACTIVE\"}}}}"
+              },
+              "attributes": [
+                {
+                  "key": "checkSum",
+                  "value": {
+                    "stringValue": "4a2a10c82503d6af5203e2d96bde37175df3dab989055d1bd6d0839eb2c189c6"
+                  }
+                },
+                {
+                  "key": "log_uuid",
+                  "value": {
+                    "stringValue": "2df12a43-0615-4a7b-a0cd-67c119c1fd3c"
+                  }
+                },
+                {
+                  "key": "transaction_id",
+                  "value": {
+                    "stringValue": "212d4dcf-d41d-4565-85ff-9829723074fa"
+                  }
+                },
+                {
+                  "key": "message_id",
+                  "value": {
+                    "stringValue": "f193ba3c-a4c5-43ad-9a10-b940fa8e6e11"
+                  }
+                },
+                {
+                  "key": "parent_id",
+                  "value": {
+                    "stringValue": "bap:trial-a.example.org:onix-a"
+                  }
+                },
+                {
+                  "key": "audit.direction",
+                  "value": {
+                    "stringValue": "request"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "401"
+                  }
+                },
+                {
+                  "key": "http.request.error",
+                  "value": {
+                    "stringValue": ""
+                  }
+                },
+                {
+                  "key": "sender.id",
+                  "value": {
+                    "stringValue": "trial-b.example.org"
+                  }
+                },
+                {
+                  "key": "receiver.id",
+                  "value": {
+                    "stringValue": "trial-a.example.org"
+                  }
+                }
+              ],
+              "traceId": "",
+              "spanId": ""
+            },
+            {
+              "timeUnixNano": "1797414390779026095",
+              "observedTimeUnixNano": "1797414390779026156",
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "{}"
+              },
+              "attributes": [
+                {
+                  "key": "checkSum",
+                  "value": {
+                    "stringValue": "d57d989ee023471ad5e9791998bd93df829f7b25c17bb27e47d2c7ab95600714"
+                  }
+                },
+                {
+                  "key": "log_uuid",
+                  "value": {
+                    "stringValue": "e80559f7-dda8-4d24-bb56-f814ad7f7d11"
+                  }
+                },
+                {
+                  "key": "transaction_id",
+                  "value": {
+                    "stringValue": "212d4dcf-d41d-4565-85ff-9829723074fa"
+                  }
+                },
+                {
+                  "key": "message_id",
+                  "value": {
+                    "stringValue": "f193ba3c-a4c5-43ad-9a10-b940fa8e6e11"
+                  }
+                },
+                {
+                  "key": "parent_id",
+                  "value": {
+                    "stringValue": "bap:trial-a.example.org:onix-a"
+                  }
+                },
+                {
+                  "key": "audit.direction",
+                  "value": {
+                    "stringValue": "response"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "401"
+                  }
+                },
+                {
+                  "key": "http.request.error",
+                  "value": {
+                    "stringValue": ""
+                  }
+                },
+                {
+                  "key": "sender.id",
+                  "value": {
+                    "stringValue": "trial-b.example.org"
+                  }
+                },
+                {
+                  "key": "receiver.id",
+                  "value": {
+                    "stringValue": "trial-a.example.org"
+                  }
+                }
+              ],
+              "traceId": "",
+              "spanId": ""
+            },
+            {
+              "timeUnixNano": "1797414390780404463",
+              "observedTimeUnixNano": "1797414390780404509",
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "{\"context\":{\"action\":\"sygnal/deviation/flag\",\"messageId\":\"e36145fd-8523-45be-94f0-3e4a34c7f185\",\"transactionId\":\"39881460-a1ca-4274-a66a-47aafb730eb0\"}}"
+              },
+              "attributes": [
+                {
+                  "key": "checkSum",
+                  "value": {
+                    "stringValue": "1b7e75899693f601592bcdeeb5e8094019727230526b67561db7c0d805c0c392"
+                  }
+                },
+                {
+                  "key": "log_uuid",
+                  "value": {
+                    "stringValue": "34b8f491-3431-43a2-80ff-9906b157af11"
+                  }
+                },
+                {
+                  "key": "transaction_id",
+                  "value": {
+                    "stringValue": "39881460-a1ca-4274-a66a-47aafb730eb0"
+                  }
+                },
+                {
+                  "key": "message_id",
+                  "value": {
+                    "stringValue": "e36145fd-8523-45be-94f0-3e4a34c7f185"
+                  }
+                },
+                {
+                  "key": "parent_id",
+                  "value": {
+                    "stringValue": "bap:trial-a.example.org:onix-a"
+                  }
+                },
+                {
+                  "key": "audit.direction",
+                  "value": {
+                    "stringValue": "request"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "401"
+                  }
+                },
+                {
+                  "key": "http.request.error",
+                  "value": {
+                    "stringValue": ""
+                  }
+                },
+                {
+                  "key": "sender.id",
+                  "value": {
+                    "stringValue": "trial-b.example.org"
+                  }
+                },
+                {
+                  "key": "receiver.id",
+                  "value": {
+                    "stringValue": "trial-a.example.org"
+                  }
+                }
+              ],
+              "traceId": "",
+              "spanId": ""
+            },
+            {
+              "timeUnixNano": "1797414390780421112",
+              "observedTimeUnixNano": "1797414390780421167",
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "{}"
+              },
+              "attributes": [
+                {
+                  "key": "checkSum",
+                  "value": {
+                    "stringValue": "3aae3569c27ce02881ce24f9c4e1c368a40a524582792d332bedc3dfdabd81a0"
+                  }
+                },
+                {
+                  "key": "log_uuid",
+                  "value": {
+                    "stringValue": "93033b92-a9ee-42a7-8022-aa04e468430b"
+                  }
+                },
+                {
+                  "key": "transaction_id",
+                  "value": {
+                    "stringValue": "39881460-a1ca-4274-a66a-47aafb730eb0"
+                  }
+                },
+                {
+                  "key": "message_id",
+                  "value": {
+                    "stringValue": "e36145fd-8523-45be-94f0-3e4a34c7f185"
+                  }
+                },
+                {
+                  "key": "parent_id",
+                  "value": {
+                    "stringValue": "bap:trial-a.example.org:onix-a"
+                  }
+                },
+                {
+                  "key": "audit.direction",
+                  "value": {
+                    "stringValue": "response"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "401"
+                  }
+                },
+                {
+                  "key": "http.request.error",
+                  "value": {
+                    "stringValue": ""
+                  }
+                },
+                {
+                  "key": "sender.id",
+                  "value": {
+                    "stringValue": "trial-b.example.org"
+                  }
+                },
+                {
+                  "key": "receiver.id",
+                  "value": {
+                    "stringValue": "trial-a.example.org"
+                  }
+                }
+              ],
+              "traceId": "",
+              "spanId": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

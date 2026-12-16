@@ -26,10 +26,9 @@ docker run \
 | Port | What |
 |---|---|
 | `4317` | OTLP over gRPC, where ONIX's `otlpEndpoint` points |
-| `4318` | OTLP over HTTP, `POST /v1/logs` |
 | `8080` | Actuator: `GET /actuator/health`, and the metrics at `/actuator/prometheus` |
 
-Keep the OTLP ports inside the installation's network, so only the local ONIX can send records (CR-1). The ONIX settings the converter needs are in section 7 of the specification.
+Keep the OTLP port inside the installation's network, so only the local ONIX can send records (CR-1). The ONIX settings the converter needs are in section 7 of the specification.
 
 ## Configure
 
