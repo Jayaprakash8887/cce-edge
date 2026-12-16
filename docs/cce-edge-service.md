@@ -99,7 +99,8 @@ The matcher's and SLA service's existing keys keep their meaning and defaults. T
 | `cce.edge.sygnal.port` | `8081` | Sygnal listener for `on_flag`, for the installation's ONIX only (C-16) |
 | `cce.edge.intake.apiKey` | required | Key the converter sends on `POST /edge/v1/events` |
 | `cce.edge.network.id` | required | `networkId` of the Sygnal messages the edge sends |
-| `cce.edge.participants[]` | required | Each served participant: `participantId`; `onixCallerUrl` (the Sygnal caller module of its ONIX) |
+| `cce.edge.participantId` | required | The served facility's subscriber id. One per installation (D-31) |
+| `cce.edge.onixCallerUrl` | required | The Sygnal caller module of the installation's ONIX |
 | `cce.edge.caseManagement.participantId` | required | Where `MISSED` deviations are escalated (C-14). In this work it is a dummy participant |
 | `cce.edge.registry.url` | required | The network's DeDi registry, the one ONIX's `dediregistry` plug-in uses. Counter-parties are looked up in it (D-24) |
 | `cce.edge.registry.timeout`, `cce.edge.registry.cacheTtl` | `PT5S`, `PT1H` | Registry lookups by the outbox sender (C-15) |

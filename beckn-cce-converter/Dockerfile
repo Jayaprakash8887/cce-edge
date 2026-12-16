@@ -7,7 +7,7 @@
 #     docker build -t beckn-cce-converter .
 #
 # The image holds no configuration of its own. The converter needs at least
-# CONVERTER_PARTICIPANTS_0_PARTICIPANTID and EDGE_API_KEY, and does not start without them (README.md).
+# CONVERTER_PARTICIPANTID and EDGE_API_KEY, and does not start without them (README.md).
 # ==============================================================================
 FROM eclipse-temurin:21-jre-alpine
 

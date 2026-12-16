@@ -5,8 +5,8 @@
 # installation. Secrets come from the environment, never from this file or the image.
 #
 # Required, and the converter does not start without them:
-#   converter.participants[].participantId   e.g. CONVERTER_PARTICIPANTS_0_PARTICIPANTID=hmis-a.example.org
-#   edge.apiKey                              EDGE_API_KEY, the edge's CCE_EDGE_INTAKE_API_KEY
+#   converter.participantId   CONVERTER_PARTICIPANTID: the served facility's subscriber id (D-31)
+#   edge.apiKey               EDGE_API_KEY, the edge's CCE_EDGE_INTAKE_API_KEY
 # edge.url defaults to http://cce-edge:8090/edge/v1/events; EDGE_URL sets another.
 # ==============================================================================
 

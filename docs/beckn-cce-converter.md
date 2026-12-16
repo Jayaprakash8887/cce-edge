@@ -58,9 +58,9 @@ Each rule skips the records that do not concern the edge, and counts the skip un
 | CR-3 | Records whose `audit.direction` is not `request` | `NOT_A_REQUEST` | ONIX writes two records for every HTTP exchange: one for the request, and one for its immediate HTTP answer (the ACK or NACK). The request record already carries the answer's status code, so the second record adds nothing. This answer is the synchronous ACK, not a Beckn callback: an `on_confirm` is a request of its own, with its own record |
 | CR-4 | Records whose scope name is not `converter.scopeName` (`Beckn_ONIX`), or whose body is not JSON with a `context.action` | `NOT_AN_AUDIT_RECORD` | The scope name marks ONIX's audit records. The body is checked because ONIX also writes a record for a message it refuses (section 2), with the body as it arrived. Such a body has not passed ONIX's checks, and can be any JSON or no JSON at all |
 | CR-6 | Actions other than those in `converter.handoffActions`: by default `confirm`, `on_confirm`, `on_status`, `on_update` and `cancel` | `NOT_A_HANDOFF` | Only these report referral stages. This also skips `search`, `select` and the rest, and the Sygnal traffic (`sygnal/*`) that passes through the same ONIX |
-| CR-7 | Records where neither `sender.id` nor `receiver.id` is a participant this installation serves (`converter.participants[]`) | `UNKNOWN_PARTICIPANT` | The edge tracks only its own facility's referrals |
+| CR-7 | Records where neither `sender.id` nor `receiver.id` is the facility this installation serves (`converter.participantId`, D-31) | `UNKNOWN_PARTICIPANT` | The edge tracks only its own facility's referrals |
 
-CR-7 also decides the event's direction. If the served participant is the sender, the event is `SENT`; if it is the receiver, `RECEIVED`. If one installation serves both sides of an exchange, as in a test set-up, the record gives two events, one for each side.
+CR-7 also decides the event's direction. If the served participant is the sender, the event is `SENT`; if it is the receiver, `RECEIVED`.
 
 The converter checks only what ONIX does not claim to do. It does not check that a record has a body, a time and attributes, because ONIX documents the form of its audit records. It does not check the values it copies either: ONIX validates every message it carries, so the referral id and the context fields are present and well formed (A-9). A code the plans do not know simply matches no plan step.
 
@@ -181,14 +181,14 @@ Before step 2 of the build order ([cce-edge-service.md](cce-edge-service.md) sec
 | `converter.otlp.httpPort` | `4318` | OTLP/HTTP listener; `0` turns it off |
 | `converter.scopeName` | `Beckn_ONIX` | CR-4 |
 | `converter.handoffActions` | `confirm, on_confirm, on_status, on_update, cancel` | CR-6 |
-| `converter.participants[]` | none, required | `participantId`: the facility's subscriber id, the same for Beckn and Sygnal (D-24) |
+| `converter.participantId` | none, required | The served facility's subscriber id, the same for Beckn and Sygnal (D-24). One per installation (D-31) |
 | `edge.url`, `edge.apiKey`, `edge.timeout` | `http://cce-edge:8090/edge/v1/events`, required, `PT5S` | CR-13 |
 | `edge.lanes` | `8` | Number of delivery lanes, that is the most posts in progress at once (CR-13) |
 | `edge.maxAttempts`, `edge.initialBackoff` | `5`, `PT0.5S` | CR-14 |
 | `edge.deadLetterDir` | `/var/lib/beckn-cce-converter/dead-letter` | CR-15 |
 | `server.port` | `8080` | Actuator: health, and the metrics of section 9. Separate from the OTLP ports |
 
-The converter does not start without at least one participant, an edge URL and a key.
+The converter does not start without the participant id, an edge URL and a key.
 
 ## 9. Observability
 

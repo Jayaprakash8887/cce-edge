@@ -18,7 +18,7 @@ import org.springframework.validation.FieldError;
 /** docs/beckn-cce-converter.md section 8: the defaults, and no start without the required keys. */
 class ConverterPropertiesTest {
 
-    private static final String PARTICIPANT = "converter.participants[0].participantId=hmis-a.example.org";
+    private static final String PARTICIPANT = "converter.participantId=hmis-a.example.org";
     private static final String API_KEY = "edge.apiKey=a-key";
 
     @EnableConfigurationProperties(ConverterProperties.class)
@@ -38,8 +38,7 @@ class ConverterPropertiesTest {
             assertThat(properties.converter().scopeName()).isEqualTo("Beckn_ONIX");
             assertThat(properties.converter().handoffActions())
                     .containsExactly("confirm", "on_confirm", "on_status", "on_update", "cancel");
-            assertThat(properties.converter().participants())
-                    .containsExactly(new ConverterProperties.Participant("hmis-a.example.org"));
+            assertThat(properties.converter().participantId()).isEqualTo("hmis-a.example.org");
 
             assertThat(properties.edge().url()).isEqualTo("http://cce-edge:8090/edge/v1/events");
             assertThat(properties.edge().apiKey()).isEqualTo("a-key");
@@ -53,7 +52,7 @@ class ConverterPropertiesTest {
 
     @Test
     void refusesToStartWithoutAParticipant() {
-        runner.withPropertyValues(API_KEY).run(context -> assertRefused(context, "converter.participants"));
+        runner.withPropertyValues(API_KEY).run(context -> assertRefused(context, "converter.participantId"));
     }
 
     @Test
@@ -65,7 +64,7 @@ class ConverterPropertiesTest {
     @CsvSource(delimiter = '|', value = {
             "edge.url=                                   | edge.url",
             "edge.url=cce-edge:8090/edge/v1/events       | edge.url",
-            "converter.participants[0].participantId=    | converter.participants[0].participantId",
+            "converter.participantId=                    | converter.participantId",
             "edge.lanes=0                                | edge.lanes",
             "edge.maxAttempts=0                          | edge.maxAttempts",
             "edge.timeout=0s                             | edge.timeout",

@@ -19,8 +19,8 @@ import org.springframework.validation.annotation.Validated;
  * Every key of docs/beckn-cce-converter.md section 8, with its default. Bound from the root, because
  * the keys sit under two prefixes, {@code converter.*} and {@code edge.*}.
  *
- * <p>The converter does not start without at least one participant, an edge URL and a key: binding
- * fails, and the message names the key.
+ * <p>The converter does not start without the participant id, an edge URL and a key: binding fails,
+ * and the message names the key.
  */
 @ConfigurationProperties
 @Validated
@@ -35,8 +35,11 @@ public record ConverterProperties(
             /** CR-6: the Beckn actions that are referral hand-offs. */
             @DefaultValue({"confirm", "on_confirm", "on_status", "on_update", "cancel"})
             @NotEmpty List<@NotBlank String> handoffActions,
-            /** CR-7: the facilities this installation serves. Required. */
-            @NotEmpty(message = "at least one participant is required") List<@Valid Participant> participants) {
+            /**
+             * CR-7: the subscriber id of the facility this installation serves, the same for Beckn and
+             * Sygnal (D-24). One per installation (D-31). Required.
+             */
+            @NotBlank String participantId) {
     }
 
     public record Otlp(
@@ -44,11 +47,6 @@ public record ConverterProperties(
             @DefaultValue("4317") @Min(1) @Max(65535) int grpcPort,
             /** The OTLP/HTTP listener; 0 turns it off. */
             @DefaultValue("4318") @Min(0) @Max(65535) int httpPort) {
-    }
-
-    public record Participant(
-            /** The facility's subscriber id, the same for Beckn and Sygnal (D-24). */
-            @NotBlank String participantId) {
     }
 
     public record Edge(
