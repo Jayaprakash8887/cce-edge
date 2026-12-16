@@ -30,6 +30,10 @@ repositories {
     mavenCentral()
 }
 
+// Spring Boot's dependency management pins gRPC itself (grpc-java.version), and wins over the gRPC
+// BOM below. Without this, gRPC resolves to Boot's version, not grpcVersion.
+ext['grpc-java.version'] = grpcVersion
+
 dependencies {
     // Actuator: health and the metrics of section 9, served over HTTP.
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
@@ -43,6 +47,9 @@ dependencies {
     implementation 'io.grpc:grpc-protobuf'
     implementation 'io.grpc:grpc-stub'
     implementation "io.opentelemetry.proto:opentelemetry-proto:${opentelemetryProtoVersion}"
+    // The OTLP JSON encoding of POST /v1/logs. Its version comes from Boot's protobuf BOM, the same
+    // as protobuf-java's.
+    implementation 'com.google.protobuf:protobuf-java-util'
 
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
