@@ -13,9 +13,9 @@ flowchart LR
     R --> F["Skip records (3.2)"]
     F --> X["Build the hand-off event (3.3)"]
     X --> C["Build the CloudEvent (4, 5)"]
-    C --> S["Delivery lanes, by referral (6)"]
+    C --> S["Post each event as its export is handled (6)"]
   end
-  S -->|"POST /edge/v1/events, several at once"| E["cce-edge"]
+  S -->|"POST /edge/v1/events"| E["cce-edge"]
   S -.->|"events the edge cannot process"| D[("dead-letter file")]
 ```
 
@@ -34,7 +34,6 @@ ONIX writes two records for each message: one for the request and one for the an
 | `sender.id`, `receiver.id` | attributes | The served participant, and `direction` |
 | `parent_id` | attribute | `adapter`: the ONIX process that wrote the record, as `<role>:<subscriberId>:<podName>` (section 7). For operators only (D-30) |
 | `checkSum` | attribute | `evidenceHash`: SHA-256 of the request body |
-| Scope name | `scope.name` | `Beckn_ONIX` marks an audit record |
 
 `timeUnixNano` and `http.response.status_code` are integers: a `fixed64` and an `intValue`. Over gRPC they arrive as numbers. The OTLP JSON encoding writes 64-bit integers as decimal strings, so the `POST /v1/logs` JSON reader takes both forms, as any OTLP JSON decoder does.
 
@@ -45,7 +44,7 @@ ONIX writes a record for every request it handles, including one it refuses. A r
 ### 3.1 How records are taken in (CR-1, CR-2)
 
 - **CR-1:** the converter's OTLP ports are reachable only inside the installation's network, so only the local ONIX can send it records.
-- **CR-2:** the records of one export are handled in the order ONIX sent them. The events built from them are posted to the edge through parallel delivery lanes, which keep each referral's events in order ([section 6](#6-delivery-to-the-edge)). Several exports can be in progress at once, for example when the BAP and BPP modules run as separate processes, each with its own exporter. An export is answered only when every event built from it has been accepted by the edge or written to the dead-letter file.
+- **CR-2:** the records of one export are handled in the order ONIX sent them, and the events built from them are posted to the edge while the export is handled, all at the same time ([section 6](#6-delivery-to-the-edge)). Several exports can be in progress at once, for example when the BAP and BPP modules run as separate processes, each with its own exporter; their events are posted at the same time too. An export is answered only when every event built from it has been accepted by the edge or written to the dead-letter file.
 
   Why wait before answering: until ONIX has its answer, ONIX still holds the records, and sends them again if the export fails. The converter keeps nothing on disk except dead letters, so this is what keeps an event safe while the edge is down (D-15).
 
@@ -56,11 +55,11 @@ Each rule skips the records that do not concern the edge, and counts the skip un
 | Rule | Skips | Reason counted | Why |
 |---|---|---|---|
 | CR-3 | Records whose `audit.direction` is not `request` | `NOT_A_REQUEST` | ONIX writes two records for every HTTP exchange: one for the request, and one for its immediate HTTP answer (the ACK or NACK). The request record already carries the answer's status code, so the second record adds nothing. This answer is the synchronous ACK, not a Beckn callback: an `on_confirm` is a request of its own, with its own record |
-| CR-4 | Records whose scope name is not `converter.scopeName` (`Beckn_ONIX`), or whose body is not JSON with a `context.action` | `NOT_AN_AUDIT_RECORD` | The scope name marks ONIX's audit records. The body is checked because ONIX also writes a record for a message it refuses (section 2), with the body as it arrived. Such a body has not passed ONIX's checks, and can be any JSON or no JSON at all |
+| CR-4 | Records whose body is not JSON with a `context.action` | `NOT_AN_AUDIT_RECORD` | ONIX also writes a record for a message it refuses (section 2), with the body as it arrived. Such a body has not passed ONIX's checks, and can be any JSON or no JSON at all. The record's scope name is not checked: ONIX v1.9.4 exports only its audit records, all under `Beckn_ONIX`, so every record the converter receives is one |
 | CR-6 | Actions other than those in `converter.handoffActions`: by default `confirm`, `on_confirm`, `on_status`, `on_update` and `cancel` | `NOT_A_HANDOFF` | Only these report referral stages. This also skips `search`, `select` and the rest, and the Sygnal traffic (`sygnal/*`) that passes through the same ONIX |
-| CR-7 | Records where neither `sender.id` nor `receiver.id` is a participant this installation serves (`converter.participants[]`) | `UNKNOWN_PARTICIPANT` | The edge tracks only its own facility's referrals |
+| CR-7 | Records where neither `sender.id` nor `receiver.id` is the facility this installation serves (`converter.participantId`, D-31) | `UNKNOWN_PARTICIPANT` | The edge tracks only its own facility's referrals |
 
-CR-7 also decides the event's direction. If the served participant is the sender, the event is `SENT`; if it is the receiver, `RECEIVED`. If one installation serves both sides of an exchange, as in a test set-up, the record gives two events, one for each side.
+CR-7 also decides the event's direction. If the served participant is the sender, the event is `SENT`; if it is the receiver, `RECEIVED`.
 
 The converter checks only what ONIX does not claim to do. It does not check that a record has a body, a time and attributes, because ONIX documents the form of its audit records. It does not check the values it copies either: ONIX validates every message it carries, so the referral id and the context fields are present and well formed (A-9). A code the plans do not know simply matches no plan step.
 
@@ -117,23 +116,22 @@ Times are written as RFC 3339 strings, which the matcher reads into `OffsetDateT
 
 ## 6. Delivery to the edge
 
-The converter posts events to the edge through several delivery lanes at once. All events of one referral use the same lane, so they reach the edge in the order ONIX exported them. Events of different referrals are delivered in parallel.
+The converter has no queue of its own. It posts each export's events while it handles that export, all at the same time, so it sends events to the edge at the rate ONIX exports them. The edge can therefore receive a referral's events out of order (L-13). Delivery lanes, which would keep each referral's events in order, are recorded for later ([decisions.md](decisions.md) section 4).
 
 | Id | Rule |
 |---|---|
-| CR-13 | The converter has `edge.lanes` delivery lanes. Each event goes to the lane given by its referral id (a hash of the id, modulo `edge.lanes`). A lane posts one event at a time, in the order the events entered it, and waits for the answer before it posts the next. Each post goes to `edge.url` (default `http://cce-edge:8090/edge/v1/events`), with `Content-Type: application/cloudevents+json` and the header `X-API-Key: <edge.apiKey>` |
-| CR-14 | The lane acts on the edge's answer. **`2xx`:** accepted, including a repeat. **`400`:** the edge cannot take the event; the lane writes it to the dead-letter file with reason `REJECTED` and goes on. **`401` or `403`:** the key is wrong and every event would fail; the export is failed as retryable and the alert metric is set. **`5xx`:** the edge could not process the event; the lane retries it up to `edge.maxAttempts` times, waiting longer each time from `edge.initialBackoff`, then writes it to the dead-letter file with reason `FAILED` and goes on. **Timeout** (no answer within `edge.timeout`): the edge is up but slow on this event; the lane retries it the same way as a `5xx`, then writes it to the dead-letter file with reason `TIMEOUT` and goes on. With the defaults, a lane is held up for about 30 seconds at most. If the edge did process the event before the converter gave up, replaying it later does nothing, because the edge ignores it as a repeat. **Connection refused or edge unreachable:** the edge is not there; the lane retries the same way, and if every attempt fails, the export is failed as retryable (gRPC `UNAVAILABLE`, HTTP `503`), so that ONIX sends it again. The export's events still waiting in any lane are dropped, because ONIX will send them again; events of other exports are posted as usual. The edge ignores the events of that export it had already accepted, as repeats |
+| CR-13 | The converter posts all of an export's events at the same time, without waiting for one answer before it posts the next, and waits for every answer before it answers the export (CR-2). The events of exports in progress at the same time are posted at the same time too. Each post goes to `edge.url` (default `http://cce-edge:8090/edge/v1/events`), with `Content-Type: application/cloudevents+json` and the header `X-API-Key: <edge.apiKey>` |
+| CR-14 | The converter acts on the edge's answer. **`2xx`:** accepted, including a repeat. **`400`:** the edge cannot take the event; the converter writes it to the dead-letter file with reason `REJECTED` and goes on. **`401` or `403`:** the key is wrong and every event would fail; the export is failed as retryable and the alert metric is set. **`5xx`:** the edge could not process the event; the converter retries it up to `edge.maxAttempts` times, waiting longer each time from `edge.initialBackoff`, then writes it to the dead-letter file with reason `FAILED` and goes on. **Timeout** (no answer within `edge.timeout`): the edge is up but slow on this event; the converter retries it the same way as a `5xx`, then writes it to the dead-letter file with reason `TIMEOUT` and goes on. With the defaults, one slow event holds up ONIX's answer for its export for about 30 seconds at most; the export's other events are not held up. If the edge did process the event before the converter gave up, replaying it later does nothing, because the edge ignores it as a repeat. **Connection refused or edge unreachable:** the edge is not there; the converter retries the same way, and if every attempt fails, the export is failed as retryable (gRPC `UNAVAILABLE`, HTTP `503`), so that ONIX sends it again. Its other events are not dead-lettered, because ONIX will send them again; events of other exports are posted as usual. The edge ignores the events of that export it had already accepted, as repeats |
 | CR-15 | The dead-letter file, `edge.deadLetterDir/events-<date>.jsonl`, holds one line per event: the CloudEvent, the reason, the last status and the time. After fixing the cause, an operator replays it with the converter's `replay-dead-letters` command. The command posts each line's CloudEvent to the edge again, in order |
 
-Throughput: with 8 lanes and about 50 ms per post, the converter delivers about 160 events a second. The pilot needs 10 a second (N-2). An edge that is slow on one referral holds up only the referrals in that lane, for about 30 seconds at most, after which the slow event is dead-lettered (CR-14). A `TIMEOUT` dead letter replayed later reaches the edge after the referral's later events, as with any replay (L-13).
+Throughput follows ONIX: each export's events are posted as the export arrives. ONIX's audit exporter uses OpenTelemetry's default batching, one export a second of up to 512 records, so at the pilot's 10 events a second (N-2) an export puts about 10 posts in progress at once. A much larger export puts as many posts in progress, more than the edge's web and database pools can serve together; the extra posts wait on the edge, and those that wait past `edge.timeout` are retried (CR-14). An edge that is slow on one event holds up ONIX's answer for that export for about 30 seconds at most, after which the slow event is dead-lettered (CR-14). A `TIMEOUT` dead letter replayed later reaches the edge after the referral's later events, as with any replay (L-13).
 
-The edge handles concurrent posts safely. Each event is processed in its own transaction, and two events of the same referral never arrive at the same time, because they share a lane. C-11 covers the remaining case: the first events of two new referrals racing to create an enrolment.
+The edge receives several posts at once, and processes them in any order. Each event is processed in its own transaction, and C-11 covers two events of a new referral racing to create an enrolment. Two events of one referral in the same export, such as a `confirm` and its `on_confirm`, can be processed in either order, with the effects of L-13.
 
-**Scaling.** At pilot scale one converter is enough (N-2). The converter keeps no state except its dead-letter directory, so it can be scaled in three ways. Each keeps a referral's events in order:
+**Scaling.** At pilot scale one converter is enough (N-2). The converter keeps no state except its dead-letter directory, so it can be scaled in two ways:
 
-1. **More lanes.** Raise `edge.lanes`. This is the simplest way, and usually enough: the converter only parses records and posts them, so the edge, not the converter, sets the limit. More lanes help only while the edge has capacity to spare.
-2. **One converter per ONIX process.** ONIX has four modules (D-22), and only the Beckn BAP and BPP modules' records are used. Where these two modules run as separate processes, each process has its own audit exporter, and each can point `otlpEndpoint` at its own converter. All exports of one process then reach one converter, so order is kept. The converters share nothing, and each replays its own dead letters. This gives at most two converters per installation. Where all modules run in one ONIX process, there is a single exporter, and this option does not apply.
-3. **Several converters behind one endpoint.** This needs a load balancer that understands gRPC: ONIX keeps one long-lived HTTP/2 connection to its endpoint, which a plain connection-level balancer would send to a single converter. It keeps order only if ONIX waits for one export's answer before sending the next. Then consecutive exports reach the edge in order, because CR-2 answers an export only after its events are delivered. This is one of the checks of section 7. If ONIX does not wait, two converters could deliver one referral's events out of order, with the effects of L-13.
+1. **One converter per ONIX process.** ONIX has four modules (D-22), and only the Beckn BAP and BPP modules' records are used. Where these two modules run as separate processes, each process has its own audit exporter, and each can point `otlpEndpoint` at its own converter. The converters share nothing, and each replays its own dead letters. This gives at most two converters per installation. Where all modules run in one ONIX process, there is a single exporter, and this option does not apply.
+2. **Several converters behind one endpoint.** This needs a load balancer that understands gRPC: ONIX keeps one long-lived HTTP/2 connection to its endpoint, which a plain connection-level balancer would send to a single converter.
 
 If the edge is the bottleneck, adding converters does not help; the edge needs replicas (N-5).
 
@@ -171,7 +169,7 @@ Before step 2 of the build order ([cce-edge-service.md](cce-edge-service.md) sec
 - `sender.id` and `receiver.id` are set as section 2 expects;
 - `checkSum` is a lower-case hex SHA-256;
 - a refused request gets a record with its refusal status;
-- how long ONIX keeps retrying a failed export (D-15), and whether it sends the next export before the previous one is answered.
+- how long ONIX keeps retrying a failed export (D-15).
 
 ## 8. Configuration
 
@@ -179,15 +177,14 @@ Before step 2 of the build order ([cce-edge-service.md](cce-edge-service.md) sec
 |---|---|---|
 | `converter.otlp.grpcPort` | `4317` | OTLP gRPC listener |
 | `converter.otlp.httpPort` | `4318` | OTLP/HTTP listener; `0` turns it off |
-| `converter.scopeName` | `Beckn_ONIX` | CR-4 |
 | `converter.handoffActions` | `confirm, on_confirm, on_status, on_update, cancel` | CR-6 |
-| `converter.participants[]` | none, required | `participantId`: the facility's subscriber id, the same for Beckn and Sygnal (D-24) |
+| `converter.participantId` | none, required | The served facility's subscriber id, the same for Beckn and Sygnal (D-24). One per installation (D-31) |
 | `edge.url`, `edge.apiKey`, `edge.timeout` | `http://cce-edge:8090/edge/v1/events`, required, `PT5S` | CR-13 |
-| `edge.lanes` | `8` | Number of delivery lanes, that is the most posts in progress at once (CR-13) |
 | `edge.maxAttempts`, `edge.initialBackoff` | `5`, `PT0.5S` | CR-14 |
 | `edge.deadLetterDir` | `/var/lib/beckn-cce-converter/dead-letter` | CR-15 |
+| `server.port` | `8080` | Actuator: health, and the metrics of section 9. Separate from the OTLP ports |
 
-The converter does not start without at least one participant, an edge URL and a key.
+The converter does not start without the participant id, an edge URL and a key.
 
 ## 9. Observability
 
@@ -196,8 +193,7 @@ The converter does not start without at least one participant, an edge URL and a
 | `beckn_cce_converter_records_received_total` | Records received |
 | `beckn_cce_converter_records_skipped_total{reason}` | CR-12 |
 | `beckn_cce_converter_events_delivered_total{action}` | Events accepted by the edge |
-| `beckn_cce_converter_events_queued{lane}` | Events waiting in each lane |
-| `beckn_cce_converter_dead_letters_total{reason}` | CR-15: `REJECTED`, `FAILED` or `TIMEOUT`. A rise in `TIMEOUT` means the edge is slow, or hung if every lane is affected: alert on it |
+| `beckn_cce_converter_dead_letters_total{reason}` | CR-15: `REJECTED`, `FAILED` or `TIMEOUT`. A rise in `TIMEOUT` means the edge is slow or hung: alert on it |
 | `beckn_cce_converter_delivery_failures_total{kind}` | Failed posts, by `unavailable`, `timeout`, `rejected`, `failed` or `unauthorised` |
 | `beckn_cce_converter_export_seconds` | Time to handle one export |
 

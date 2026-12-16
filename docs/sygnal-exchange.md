@@ -117,7 +117,7 @@ A refusal always uses a `4xx` status, never a `2xx` with a NACK body, so that th
 
 | Step | Rule | If it fails |
 |---|---|---|
-| 1 | `context.receiverId` is a served participant | `400` NACK `INVALID_CONTEXT` |
+| 1 | `context.receiverId` is the served participant | `400` NACK `INVALID_CONTEXT` |
 | 2 | `message.id` names a `sygnal_deviation` of that participant | `400` NACK `UNKNOWN_DEVIATION` |
 | 3 | `context.senderId` is that deviation's counter-party | `400` NACK `PARTY_MISMATCH` |
 | 4 | Store `respondentStatus` and the time, and answer `200` ACK | |

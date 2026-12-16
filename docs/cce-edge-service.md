@@ -60,7 +60,7 @@ The matcher's and the SLA service's referral behaviour is used as it is (D-10, s
 
 | Id | What | Where | Why | Lines |
 |---|---|---|---|---|
-| C-11 | Unique partial index on `protocol_instance (patient_id, protocol_definition_id) WHERE status = 'ACTIVE'` | `V9__edge.sql` | If two events of a new referral were processed at the same moment, each could create an enrolment, because the table has no unique key. With the index, the second insert fails and its transaction is rolled back; the converter retries the event, which then finds the first enrolment. The converter's lanes keep one referral's events apart (CR-13), so this is a safety net | 3 |
+| C-11 | Unique partial index on `protocol_instance (patient_id, protocol_definition_id) WHERE status = 'ACTIVE'` | `V9__edge.sql` | If two events of a new referral were processed at the same moment, each could create an enrolment, because the table has no unique key. With the index, the second insert fails and its transaction is rolled back; the converter retries the event, which then finds the first enrolment. The converter posts an export's events at the same time (CR-13), so two events of a new referral can race | 3 |
 
 ### 3.4 Intake without Kafka
 
@@ -99,7 +99,8 @@ The matcher's and SLA service's existing keys keep their meaning and defaults. T
 | `cce.edge.sygnal.port` | `8081` | Sygnal listener for `on_flag`, for the installation's ONIX only (C-16) |
 | `cce.edge.intake.apiKey` | required | Key the converter sends on `POST /edge/v1/events` |
 | `cce.edge.network.id` | required | `networkId` of the Sygnal messages the edge sends |
-| `cce.edge.participants[]` | required | Each served participant: `participantId`; `onixCallerUrl` (the Sygnal caller module of its ONIX) |
+| `cce.edge.participantId` | required | The served facility's subscriber id. One per installation (D-31) |
+| `cce.edge.onixCallerUrl` | required | The Sygnal caller module of the installation's ONIX |
 | `cce.edge.caseManagement.participantId` | required | Where `MISSED` deviations are escalated (C-14). In this work it is a dummy participant |
 | `cce.edge.registry.url` | required | The network's DeDi registry, the one ONIX's `dediregistry` plug-in uses. Counter-parties are looked up in it (D-24) |
 | `cce.edge.registry.timeout`, `cce.edge.registry.cacheTtl` | `PT5S`, `PT1H` | Registry lookups by the outbox sender (C-15) |
@@ -166,7 +167,7 @@ The SLA evaluator does not wait for the matcher to catch up (L-5).
 | Authentication | Header `X-API-Key` equal to `cce.edge.intake.apiKey`; otherwise `401` |
 | Body | One `CloudEventMessage` as JSON ([beckn-cce-converter.md](beckn-cce-converter.md) section 5). `Content-Type` `application/cloudevents+json` or `application/json` |
 | Checks | `Content-Type` one of the two above; the body is JSON; `specversion` `1.0`; `id`, `source`, `subject` and `time` present, and `time` a date; `data` an object with `schema` `cce-edge/handoff-event/1`. Otherwise `400` with `{ "error": { "code": "INVALID_EVENT", "message": "<field>" } }`, where `<field>` is `Content-Type`, `body` or the property's name. The answer never repeats the request's content |
-| Processing | `facilityService.upsertFacility(event)`, then `matcherEngine.processInboundEvent(event)`, in the calling thread. The converter posts several events at once, each from its own lane (CR-13); each is processed in its own transaction |
+| Processing | `facilityService.upsertFacility(event)`, then `matcherEngine.processInboundEvent(event)`, in the calling thread. The converter posts an export's events at the same time (CR-13), so several events are processed at once. Each event is processed in its own transaction |
 | `202` | Processed, matched or not, or a duplicate |
 | `503` | Processing threw. The transaction was rolled back, and the converter retries |
 
