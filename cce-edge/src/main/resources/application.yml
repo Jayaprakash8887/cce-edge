@@ -4,12 +4,13 @@
 # Each service's jar carries its own application.yml, but Spring Boot reads only the first one on
 # the classpath, which is this one. So this file holds every key the three services read: the
 # matcher's, the SLA service's cce.sla.* keys, and the keys they share. Values follow the services'
-# release-2.1.0 files unless a comment says otherwise. The edge's own cce.edge.* keys (cce-edge-service.md
-# section 4) are added with the code that reads them.
+# release-2.1.0 files unless a comment says otherwise. Then the edge's own cce.edge.* keys
+# (cce-edge-service.md section 4), each added with the code that reads it.
 #
 # No spring.kafka.* or cce.kafka.* keys: the edge has no broker (C-12, R-7).
 #
-# Keys and credentials come from the environment, never from this file (N-7): DB_PASSWORD has no default.
+# Keys and credentials come from the environment, never from this file (N-7): DB_PASSWORD and
+# CCE_EDGE_INTAKE_API_KEY have no default.
 # ==============================================================================
 
 server:
@@ -64,6 +65,10 @@ spring:
       transactional-lock: false
 
 cce:
+  edge:
+    intake:
+      # The key the converter sends as X-API-Key on POST /edge/v1/events (its edge.apiKey).
+      apiKey: ${CCE_EDGE_INTAKE_API_KEY}
   protocol:
     # Matcher and SLA service: parsed plan definitions held in memory.
     parsed-cache-size: ${CCE_PARSED_PROTOCOL_CACHE_SIZE:256}
