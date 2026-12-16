@@ -77,7 +77,7 @@ The open items are questions the Sygnal documentation (v0.9, and docs.sygnal.net
   - A wait in the SLA evaluator for unapplied events.
   - Closing idle enrolments.
 - **Shorter grace periods.** A grace below a day: changing `toleranceDays` to a duration, in `PlanDefinitionParser.StepMetadata` and its three users in the matcher (L-18). Raising a deviation's severity when its step goes `MISSED`.
-- **Parallel delivery.** Posting the events of one export several at once, through delivery lanes: a referral's events always use the same lane, chosen by a hash of its referral id, so each referral keeps its export order. An `edge.lanes` setting, a queue metric per lane, and the edge's web and database connection pools sized with it. Needed if exports grow so large that posting their events one after another holds ONIX's export too long (N-9).
+- **Ordered delivery.** Delivery lanes: a referral's events always use the same lane, chosen by a hash of its referral id, and each lane posts one event at a time, so each referral's events reach the edge in export order. An `edge.lanes` setting, a queue metric per lane, and the edge's web and database connection pools sized with it. Needed if events of one export reaching the edge out of order (CR-13, L-13) prove a problem in the pilot.
 - **Durable delivery.** A disk queue in front of or behind the converter, such as an OpenTelemetry Collector with a file-backed queue, if ONIX's retry proves too short (D-15).
 - **Hand-off posting.** An HMIS posting hand-off events directly, in place of the audit route.
 - **Plan versions.** Changing a plan while referrals run on it: updating a stored plan in place, or keeping a retired version's triggers until its referrals end (D-19).

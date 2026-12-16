@@ -60,7 +60,7 @@ The matcher's and the SLA service's referral behaviour is used as it is (D-10, s
 
 | Id | What | Where | Why | Lines |
 |---|---|---|---|---|
-| C-11 | Unique partial index on `protocol_instance (patient_id, protocol_definition_id) WHERE status = 'ACTIVE'` | `V9__edge.sql` | If two events of a new referral were processed at the same moment, each could create an enrolment, because the table has no unique key. With the index, the second insert fails and its transaction is rolled back; the converter retries the event, which then finds the first enrolment. The converter posts an export's events one after another (CR-13), so this is a safety net, for when two exports or two converters post at once | 3 |
+| C-11 | Unique partial index on `protocol_instance (patient_id, protocol_definition_id) WHERE status = 'ACTIVE'` | `V9__edge.sql` | If two events of a new referral were processed at the same moment, each could create an enrolment, because the table has no unique key. With the index, the second insert fails and its transaction is rolled back; the converter retries the event, which then finds the first enrolment. The converter posts an export's events at the same time (CR-13), so two events of a new referral can race | 3 |
 
 ### 3.4 Intake without Kafka
 
@@ -167,7 +167,7 @@ The SLA evaluator does not wait for the matcher to catch up (L-5).
 | Authentication | Header `X-API-Key` equal to `cce.edge.intake.apiKey`; otherwise `401` |
 | Body | One `CloudEventMessage` as JSON ([beckn-cce-converter.md](beckn-cce-converter.md) section 5). `Content-Type` `application/cloudevents+json` or `application/json` |
 | Checks | `Content-Type` one of the two above; the body is JSON; `specversion` `1.0`; `id`, `source`, `subject` and `time` present, and `time` a date; `data` an object with `schema` `cce-edge/handoff-event/1`. Otherwise `400` with `{ "error": { "code": "INVALID_EVENT", "message": "<field>" } }`, where `<field>` is `Content-Type`, `body` or the property's name. The answer never repeats the request's content |
-| Processing | `facilityService.upsertFacility(event)`, then `matcherEngine.processInboundEvent(event)`, in the calling thread. The converter posts an export's events one after another, and the events of exports in progress at the same time at the same time (CR-13). Each event is processed in its own transaction |
+| Processing | `facilityService.upsertFacility(event)`, then `matcherEngine.processInboundEvent(event)`, in the calling thread. The converter posts an export's events at the same time (CR-13), so several events are processed at once. Each event is processed in its own transaction |
 | `202` | Processed, matched or not, or a duplicate |
 | `503` | Processing threw. The transaction was rolled back, and the converter retries |
 
