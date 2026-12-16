@@ -165,7 +165,7 @@ The SLA evaluator does not wait for the matcher to catch up (L-5).
 |---|---|
 | Authentication | Header `X-API-Key` equal to `cce.edge.intake.apiKey`; otherwise `401` |
 | Body | One `CloudEventMessage` as JSON ([beckn-cce-converter.md](beckn-cce-converter.md) section 5). `Content-Type` `application/cloudevents+json` or `application/json` |
-| Checks | `specversion` `1.0`; `id`, `source`, `subject` and `time` present; `data` an object with `schema` `cce-edge/handoff-event/1`. Otherwise `400` with `{ "error": { "code": "INVALID_EVENT", "message": "<field>" } }` |
+| Checks | `Content-Type` one of the two above; the body is JSON; `specversion` `1.0`; `id`, `source`, `subject` and `time` present, and `time` a date; `data` an object with `schema` `cce-edge/handoff-event/1`. Otherwise `400` with `{ "error": { "code": "INVALID_EVENT", "message": "<field>" } }`, where `<field>` is `Content-Type`, `body` or the property's name. The answer never repeats the request's content |
 | Processing | `facilityService.upsertFacility(event)`, then `matcherEngine.processInboundEvent(event)`, in the calling thread. The converter posts several events at once, each from its own lane (CR-13); each is processed in its own transaction |
 | `202` | Processed, matched or not, or a duplicate |
 | `503` | Processing threw. The transaction was rolled back, and the converter retries |

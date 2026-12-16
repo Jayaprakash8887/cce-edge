@@ -1,5 +1,8 @@
-# Short intervals, so tests see the protocol cache refresh and the SLA sweep within seconds.
 cce:
+  edge:
+    intake:
+      apiKey: test-intake-key
+  # Short intervals, so tests see the protocol cache refresh and the SLA sweep within seconds.
   protocol:
     refresh-interval-ms: 1000
   sla:

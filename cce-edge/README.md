@@ -46,15 +46,24 @@ The services' own tests run in their own repositories, not here. The edge's test
 
 ## Running
 
-The edge needs PostgreSQL and nothing else: no Kafka broker. It builds its schema in an empty database at start, from `src/main/resources/db/edge`. Configuration comes only from the environment; `DB_PASSWORD` has no default.
+The edge needs PostgreSQL and nothing else: no Kafka broker. It builds its schema in an empty database at start, from `src/main/resources/db/edge`. Configuration comes only from the environment. Two variables have no default, and the edge doesn't start without them: `DB_PASSWORD`, and `CCE_EDGE_INTAKE_API_KEY`, the key the converter sends.
 
 ```
 ./gradlew bootJar
 docker build -t cce-edge .
-docker run -p 8090:8090 -e DB_HOST=<host> -e DB_PASSWORD=<password> cce-edge
+docker run -p 8090:8090 -e DB_HOST=<host> -e DB_PASSWORD=<password> -e CCE_EDGE_INTAKE_API_KEY=<key> cce-edge
 ```
 
 `DB_PORT`, `DB_NAME` and `DB_USERNAME` default to `5432`, `ccedb` and `cce_user`. The other keys are in `src/main/resources/application.yml`. `GET /actuator/health` answers once the application has started.
+
+Events come in on `POST /edge/v1/events`, with the header `X-API-Key` and a `Content-Type` of `application/cloudevents+json` or `application/json` ([docs/cce-edge-service.md](../docs/cce-edge-service.md) section 7):
+
+| Answer | When |
+|---|---|
+| `202` | The event was processed, whether it matched a plan or not, or it is a repeat |
+| `400` | The event fails a check, or has another `Content-Type`. The body names the field: `{ "error": { "code": "INVALID_EVENT", "message": "<field>" } }` |
+| `401` | `X-API-Key` is missing or wrong |
+| `503` | Processing failed and was rolled back. The converter posts the event again |
 
 ## Moving the pin
 
