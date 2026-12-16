@@ -30,8 +30,6 @@ public record ConverterProperties(
 
     public record Converter(
             @DefaultValue @Valid Otlp otlp,
-            /** CR-4: the scope name that marks an audit record. */
-            @DefaultValue("Beckn_ONIX") @NotBlank String scopeName,
             /** CR-6: the Beckn actions that are referral hand-offs. */
             @DefaultValue({"confirm", "on_confirm", "on_status", "on_update", "cancel"})
             @NotEmpty List<@NotBlank String> handoffActions,
