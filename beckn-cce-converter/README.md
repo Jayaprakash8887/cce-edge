@@ -33,7 +33,7 @@ Keep the OTLP ports inside the installation's network, so only the local ONIX ca
 
 ## Configure
 
-Configuration comes from the environment. Every key and its default is in section 8 of the specification, and in `src/main/java/org/openphc/cce/converter/config/ConverterProperties.java`. An environment variable sets a key by its name in capitals, with `.` as `_` and without `-`, as Spring Boot reads them: `edge.lanes` is `EDGE_LANES`, `converter.participantId` is `CONVERTER_PARTICIPANTID`.
+Configuration comes from the environment. Every key and its default is in section 8 of the specification, and in `src/main/java/org/openphc/cce/converter/config/ConverterProperties.java`. An environment variable sets a key by its name in capitals, with `.` as `_` and without `-`, as Spring Boot reads them: `edge.maxAttempts` is `EDGE_MAXATTEMPTS`, `converter.participantId` is `CONVERTER_PARTICIPANTID`.
 
 The converter does not start without these. The message names the missing key:
 

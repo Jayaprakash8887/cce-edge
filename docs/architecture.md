@@ -96,7 +96,7 @@ The converter (`beckn-cce-converter`) posts each event to the edge over HTTP. Th
 | Concern | How it is handled |
 |---|---|
 | Entry point | `POST /edge/v1/events` (C-13). It calls `MatcherEngine.processInboundEvent`, the method the matcher's Kafka consumer called, so matching and everything after it are unchanged |
-| Order and parallel delivery | The converter posts through several lanes at once. A referral's events always use the same lane, which posts one event at a time, so the edge receives them in the order ONIX exported them (CR-13, D-27). ONIX can export an answer before the request it answers (L-13) |
+| Order of delivery | The converter posts one event at a time, so the edge receives them in the order ONIX exported them (CR-13, D-27). ONIX can export an answer before the request it answers (L-13) |
 | Duplicates | The matcher's event log refuses a repeated `(id, source)`, as it did for Kafka redeliveries |
 | Retry | The converter retries a failed post with back-off (CR-14). This replaces the matcher's Kafka retry |
 | Events that cannot be processed | The converter writes them to its dead-letter file, which an operator replays (CR-15). This replaces the `cce.events.inbound.dlq` topic |

@@ -57,8 +57,6 @@ public record ConverterProperties(
             @NotBlank String apiKey,
             /** CR-14: how long to wait for the edge's answer. */
             @DefaultValue("PT5S") @NotNull @DurationMin(millis = 1) Duration timeout,
-            /** CR-13: the number of delivery lanes, that is the most posts in progress at once. */
-            @DefaultValue("8") @Min(1) int lanes,
             /** CR-14: attempts per event, the first included. */
             @DefaultValue("5") @Min(1) int maxAttempts,
             /** CR-14: the wait before the second attempt; it grows with each attempt after that. */

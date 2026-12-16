@@ -43,7 +43,6 @@ class ConverterPropertiesTest {
             assertThat(properties.edge().url()).isEqualTo("http://cce-edge:8090/edge/v1/events");
             assertThat(properties.edge().apiKey()).isEqualTo("a-key");
             assertThat(properties.edge().timeout()).isEqualTo(Duration.ofSeconds(5));
-            assertThat(properties.edge().lanes()).isEqualTo(8);
             assertThat(properties.edge().maxAttempts()).isEqualTo(5);
             assertThat(properties.edge().initialBackoff()).isEqualTo(Duration.ofMillis(500));
             assertThat(properties.edge().deadLetterDir()).isEqualTo(Path.of("/var/lib/beckn-cce-converter/dead-letter"));
@@ -65,7 +64,6 @@ class ConverterPropertiesTest {
             "edge.url=                                   | edge.url",
             "edge.url=cce-edge:8090/edge/v1/events       | edge.url",
             "converter.participantId=                    | converter.participantId",
-            "edge.lanes=0                                | edge.lanes",
             "edge.maxAttempts=0                          | edge.maxAttempts",
             "edge.timeout=0s                             | edge.timeout",
             "converter.otlp.grpcPort=0                   | converter.otlp.grpcPort",
