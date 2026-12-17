@@ -1,0 +1,121 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "onix-hmis-a"
+            }
+          },
+          {
+            "key": "service.version",
+            "value": {
+              "stringValue": "v1.9.4"
+            }
+          },
+          {
+            "key": "eid",
+            "value": {
+              "stringValue": "AUDIT"
+            }
+          },
+          {
+            "key": "producer",
+            "value": {
+              "stringValue": "hmis-a.example.org"
+            }
+          },
+          {
+            "key": "producerType",
+            "value": {
+              "stringValue": "bap"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "Beckn_ONIX"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "1796465647412000000",
+              "observedTimeUnixNano": "1796465647412000100",
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "{\"context\":{\"action\":\"on_status\",\"bapId\":\"hmis-a.example.org\",\"bppId\":\"hmis-b.example.org\",\"messageId\":\"7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f\",\"transactionId\":\"b1f0c2d3-e4a5-4b6c-9d7e-8f9a0b1c2d3e\"},\"message\":{\"contract\":{\"contractAttributes\":{\"clinicalUrgencyTier\":\"ROUTINE\",\"coordinationId\":\"3e9b7c1a-5d2f-4a8e-9b6c-1f0e2d3c4b5a\",\"lifecycleState\":\"BOOKING_CONFIRMED\"},\"id\":\"contract-3e9b7c1a\",\"status\":{\"code\":\"ACTIVE\"}}}}"
+              },
+              "attributes": [
+                {
+                  "key": "checkSum",
+                  "value": {
+                    "stringValue": "4b2a19080706050403020100ffeeddccbbaa9988776655449f2c1d0b7a6e5f4c"
+                  }
+                },
+                {
+                  "key": "log_uuid",
+                  "value": {
+                    "stringValue": "0c5e2f7a-1b3d-4e6f-8a9b-0c1d2e3f4a5b"
+                  }
+                },
+                {
+                  "key": "transaction_id",
+                  "value": {
+                    "stringValue": "b1f0c2d3-e4a5-4b6c-9d7e-8f9a0b1c2d3e"
+                  }
+                },
+                {
+                  "key": "message_id",
+                  "value": {
+                    "stringValue": "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f"
+                  }
+                },
+                {
+                  "key": "parent_id",
+                  "value": {
+                    "stringValue": "bap:hmis-a.example.org:onix-hmis-a"
+                  }
+                },
+                {
+                  "key": "audit.direction",
+                  "value": {
+                    "stringValue": "request"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "http.request.error",
+                  "value": {
+                    "stringValue": ""
+                  }
+                },
+                {
+                  "key": "sender.id",
+                  "value": {
+                    "stringValue": "hmis-b.example.org"
+                  }
+                },
+                {
+                  "key": "receiver.id",
+                  "value": {
+                    "stringValue": "hmis-a.example.org"
+                  }
+                }
+              ],
+              "traceId": "",
+              "spanId": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

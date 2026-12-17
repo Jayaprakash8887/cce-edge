@@ -78,7 +78,7 @@ The hand-off event describes one hand-off message. It is a flat JSON object with
 | `participantId` | yes | Configuration, CR-7 | The served participant's subscriber id. It is the same for Beckn and Sygnal (D-24) |
 | `role` | yes | The participant compared with `context.bapId` and `context.bppId` | `SEEKER` when the participant is the BAP side, `PROVIDER` when it is the BPP side |
 | `direction` | yes | `sender.id` | `SENT` when the served participant sent the message, `RECEIVED` otherwise |
-| `outcome` | yes | `http.response.status_code` | `ACK` for 200 to 299. `NO_RESPONSE` for 408, 429, and 500 and above. `NACK` for any other 400 to 499 |
+| `outcome` | yes | `http.response.status_code` | `ACK` for 200 to 299. `NO_RESPONSE` for 408, 429, and 500 and above. `NACK` for any other 400 to 499, and for any other code or none, which ONIX v1.9.4 does not write: it always records the code it answered, starting from 200 |
 | `action` | yes | `context.action` | `confirm`, `on_confirm`, `on_status`, `on_update` or `cancel` |
 | `referralId` | yes | `contractAttributes.coordinationId`, else `contract.id` | Becomes the CloudEvent `subject` |
 | `transactionId` | yes | `context.transactionId` | |
