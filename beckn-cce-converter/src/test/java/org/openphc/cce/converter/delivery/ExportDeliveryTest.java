@@ -272,6 +272,25 @@ public class ExportDeliveryTest {
                 new DeliveryPolicy(maxAttempts, initialBackoff), deadLetters, metrics);
     }
 
+    /** An edge client, for tests outside this package. */
+    public static EdgeClient edgeClient(URI url, String apiKey, Duration timeout, JsonMapper json) {
+        return new EdgeClient(url, apiKey, timeout, json, new EdgeReachabilityHealthIndicator());
+    }
+
+    /** A delivery policy, for tests outside this package. */
+    public static DeliveryPolicy policy(int maxAttempts, Duration initialBackoff) {
+        return new DeliveryPolicy(maxAttempts, initialBackoff);
+    }
+
+    /** A free port with nothing listening on it. */
+    public static int closedPort() {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private List<JsonNode> deadLetters() throws IOException {
         Path file = deadLetterDir.resolve("events-" + today() + ".jsonl");
         if (!Files.exists(file)) {
@@ -318,14 +337,6 @@ public class ExportDeliveryTest {
                 throw new AssertionError("condition not met within 5 s");
             }
             Thread.sleep(10);
-        }
-    }
-
-    static int closedPort() {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
     }
 
