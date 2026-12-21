@@ -164,8 +164,8 @@ class EdgeMigrationsIT {
     }
 
     /**
-     * D-33: the SLA evaluator saves a step it read before the matcher completed it, so its write would
-     * undo the completion. V9's guard keeps the completion, and the evaluator's sla_status.
+     * D-33: a write of a step read before the matcher completed it, as the SLA evaluator made before
+     * its fix, would undo the completion. V9's guard keeps the completion, and the write's sla_status.
      */
     @Test
     void aStaleWriteKeepsTheStepsCompletion() throws SQLException {

@@ -101,11 +101,12 @@ CREATE INDEX idx_sygnal_outbox_due ON sygnal_outbox (next_attempt_at) WHERE stat
 CREATE INDEX idx_sygnal_outbox_pending_order
     ON sygnal_outbox (sygnal_deviation_id, receiver_id, created_at) WHERE status = 'PENDING';
 
--- 4. D-33. The SLA evaluator of cce-step-sla-service locks only the SLA transition row it fetches
--- (FOR NO KEY UPDATE OF the transition, SKIP LOCKED), reads the step with it, unlocked, and saves the
--- whole step row back when it writes sla_status. A completion the matcher commits in between is
--- overwritten: the step goes back to NOT_STARTED, loses its matched event, and is later judged MISSED.
--- The edge does not change the services' code (D-1), so the database keeps the completion instead.
+-- 4. D-33. Before cce-step-sla-service#17, the SLA evaluator locked only the SLA transition row it
+-- fetched (FOR NO KEY UPDATE OF the transition, SKIP LOCKED), read the step with it, unlocked, and saved
+-- the whole step row back when it wrote sla_status. A completion the matcher committed in between was
+-- overwritten: the step went back to NOT_STARTED, lost its matched event, and was later judged MISSED.
+-- The fixed evaluator locks the step too and writes only sla_status. The guard stays, so that no
+-- stale write can undo a completion.
 -- Nothing in the services turns a COMPLETED step back to NOT_STARTED: a step is created NOT_STARTED and
 -- only ever completed. So an update that would do so is a stale write: its other columns, such as
 -- sla_status, are kept; the completion is restored.
