@@ -74,7 +74,7 @@ The matcher's and the SLA service's referral behaviour is used as it is (D-10, s
 | Id | What | Where | Lines |
 |---|---|---|---|
 | C-14 | Deviation notifier, and the column `deviation.reported_at`. Sends a flag to the counter-party for each `OVERDUE` step, escalates the deviation to Case Management when the step goes `MISSED`, and closes deviations. Sends nothing for a step with no deadline, or for a referral whose terminal step is completed | `edge/sygnal/`, `V9__edge.sql` | 260 |
-| C-15 | Sygnal outbox and sender. `OnixClient`, `AdapterResult`, the `onixRestClient` part of `ClientsConfig`, `MessageFactory.ack` and `nack`, and the helpers `Json`, `Ids` and `Errors` are copied from `cce-beckn-service`. That service is on Spring Boot 3.4 and Jackson 2, so the copies are ported: the package changes, and their Jackson imports move from `com.fasterxml.jackson` to Jackson 3's `tools.jackson`. A registry client with a cache addresses each flag from the network's registry (D-24, D-36) | `edge/sygnal/`, `edge/onix/` | 320 new, 350 copied |
+| C-15 | Sygnal outbox and sender. `OnixClient`, `AdapterResult`, the `onixRestClient` part of `ClientsConfig`, `MessageFactory.ack` and `nack`, and the helpers `Json`, `Ids` and `Errors` are copied from `cce-beckn-service` (`demo` branch, on Spring Boot 4 and Jackson 3, as the edge is). Only the package, the client's settings (`cce.edge.onixCallerUrl`, `cce.edge.onix.callTimeout`) and the metric's name change. A registry client with a cache addresses each flag from the network's registry (D-24, D-36) | `edge/sygnal/`, `edge/onix/` | 320 new, 350 copied |
 | C-16 | Sygnal listener on a second port, which handles each message by its `context.action`, whatever the path (D-20), and the `on_flag` handler. It receives no flag: flags go to the HMIS (D-23) | `edge/sygnal/` | 100 |
 
 [sygnal-exchange.md](sygnal-exchange.md) specifies C-14 to C-16.
@@ -101,13 +101,13 @@ The matcher's and SLA service's existing keys keep their meaning and defaults. T
 | `cce.edge.sygnal.port` | `8081` | Sygnal listener for `on_flag`, for the installation's ONIX only (C-16) |
 | `cce.edge.network.id` | required | `networkId` of the Sygnal messages the edge sends, and the network's registry, as `<namespace>/<registry>`, where counter-parties are found (D-36) |
 | `cce.edge.participantId` | required | The served facility's subscriber id, for the converter (CR-7) and the Sygnal exchange. One per installation (D-31) |
-| `cce.edge.onixCallerUrl` | required | The Sygnal caller module of the installation's ONIX |
+| `cce.edge.onixCallerUrl` | required | The Sygnal caller module of the installation's ONIX, such as `http://onix:8080/sygnal/caller` (C-15) |
 | `cce.edge.caseManagement.participantId` | required | Where `MISSED` deviations are escalated (C-14). In this work it is a dummy participant |
 | `cce.edge.registry.url` | required | The DeDi service, the one ONIX's `dediregistry` plug-in uses, such as `https://fabric.nfh.global/registry/dedi`. The edge reads `<url>/query/<cce.edge.network.id>` (D-36) |
 | `cce.edge.registry.timeout`, `cce.edge.registry.cacheTtl` | `PT5S`, `PT1H` | Registry queries by the outbox sender (C-15) |
 | `cce.edge.notifier.interval` | `PT15S` | How often the deviation notifier runs (C-14) |
 | `cce.edge.outbox.interval`, `cce.edge.outbox.maxAttempts`, `cce.edge.outbox.maxBackoff` | `PT5S`, `20`, `PT1H` | Outbox sender (C-15) |
-| `cce.edge.onix.callTimeout` | `PT10S` | Wait for an answer from ONIX's Sygnal caller |
+| `cce.edge.onix.callTimeout` | `PT10S` | Wait for a connection to ONIX's Sygnal caller, and for its answer |
 | `spring.datasource.hikari.connection-timeout` | `3000` | Milliseconds to wait for a database connection. Short, so that during a database outage each of the converter's attempts fails within 3 seconds and the export fails well inside ONIX's 60-second export timeout; ONIX then sends it again (CR-14) |
 | `cce.sla.poll-interval-ms`, `cce.sla.batch-size`, `cce.sla.max-backoff-seconds` | `5000`, `100`, `3600` | As in the SLA service |
 | `spring.flyway.locations` | `classpath:db/edge` | The edge's own migrations (C-4) |
@@ -194,6 +194,7 @@ The matcher's and SLA service's metrics are kept: events processed, matched, zer
 | `cce_edge_deviations_withheld_total{reason}` | C-14: `NO_DEADLINE` or `REFERRAL_ENDED` |
 | `cce_edge_outbox_pending`, `cce_edge_outbox_failed_total{reason}` | C-15 |
 | `cce_edge_registry_lookups_total{result}` | C-15 |
+| `cce_edge_onix_call_seconds{action,outcome}` | C-15: each post to ONIX's Sygnal caller; `outcome` is `success`, `refused` or `unreachable` |
 | `cce_edge_on_flag_received_total{result}` | C-16 |
 
 Logs carry referral ids, step ids and event ids.

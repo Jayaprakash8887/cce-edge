@@ -17,18 +17,28 @@ import org.springframework.validation.annotation.Validated;
  * The edge's own keys, {@code cce.edge.*} (cce-edge-service.md section 4). Each key is added with the
  * code that reads it.
  *
- * <p>The edge does not start without the participant id: binding fails, and the message names the
- * key. application.yml gives it an empty default, so that an unset CCE_EDGE_PARTICIPANT_ID is refused
- * rather than taken as the placeholder's own text.
+ * <p>The edge does not start without the participant id or the ONIX caller's address: binding fails,
+ * and the message names the key. application.yml gives each an empty default, so that an unset
+ * variable is refused rather than taken as the placeholder's own text.
  *
  * @param participantId the subscriber id of the facility this installation serves, the same for
  *                      Beckn and Sygnal (D-24). One per installation (D-31)
+ * @param onixCallerUrl the Sygnal caller module of the installation's ONIX, which the edge's Sygnal
+ *                      messages are posted to (C-15)
  */
 @ConfigurationProperties(prefix = "cce.edge")
 @Validated
 public record EdgeProperties(
         @NotBlank String participantId,
+        @NotBlank String onixCallerUrl,
+        @DefaultValue @Valid Onix onix,
         @DefaultValue @Valid Converter converter) {
+
+    /** Calls to the installation's ONIX (C-15). */
+    public record Onix(
+            /** The wait for a connection and for ONIX's answer to a Sygnal message. */
+            @DefaultValue("PT10S") @NotNull @DurationMin(millis = 1) Duration callTimeout) {
+    }
 
     /** The audit converter (docs/beckn-cce-converter.md section 8). */
     public record Converter(

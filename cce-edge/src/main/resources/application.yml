@@ -71,6 +71,12 @@ cce:
     # CCE_EDGE_PARTICIPANT_ID is unset, so that the check refuses it; without the empty default the
     # placeholder's own text would be taken as the id.
     participantId: ${CCE_EDGE_PARTICIPANT_ID:}
+    # The Sygnal caller module of the installation's ONIX, such as http://onix:8080/sygnal/caller
+    # (C-15). Required, and empty when unset, as participantId.
+    onixCallerUrl: ${CCE_EDGE_ONIX_CALLER_URL:}
+    onix:
+      # The wait for a connection to ONIX and for its answer to a Sygnal message.
+      callTimeout: ${CCE_EDGE_ONIX_CALL_TIMEOUT:PT10S}
     # The audit converter (beckn-cce-converter.md section 8). handoffActions keeps its default.
     converter:
       # OTLP over gRPC from the installation's ONIX only (CR-1).
