@@ -16,8 +16,8 @@ import org.springframework.web.client.RestClientException;
  * {@code context.receiverUri}. The action holds slashes, so it is added to the path as it is, not as a
  * URI template variable (which would encode them as {@code %2F}).
  *
- * <p>Copied from {@code cce-beckn-service} (C-15): only the package, the client's qualifier and the
- * metric's name differ.
+ * <p>Copied from {@code cce-beckn-service} (C-15): only the package, the client's qualifier, the
+ * metric's name and the helpers' names differ.
  */
 @Component
 public class OnixClient {
@@ -46,13 +46,13 @@ public class OnixClient {
                     .exchange((request, response) -> {
                         int status = response.getStatusCode().value();
                         byte[] bytes = response.getBody().readAllBytes();
-                        return new AdapterResult(status, Json.parseOrNull(mapper, bytes), false, null);
+                        return new AdapterResult(status, OnixResponseBody.parseOrNull(mapper, bytes), false, null);
                     });
             outcome = result.isSuccess() ? "success" : "refused";
             return result;
         } catch (RestClientException e) {
             outcome = "unreachable";
-            return AdapterResult.unreachable(Errors.rootMessage(e));
+            return AdapterResult.unreachable(ExceptionMessages.rootMessage(e));
         } finally {
             sample.stop(Timer.builder("cce.edge.onix.call").tag("action", action).tag("outcome", outcome)
                     .register(metrics));

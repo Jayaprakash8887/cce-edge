@@ -22,7 +22,7 @@ public class MessageFactory {
         ObjectNode root = mapper.createObjectNode();
         ObjectNode m = root.putObject("message");
         m.put("status", "ACK");
-        m.put("messageId", Ids.uuidOrRandom(messageId));
+        m.put("messageId", MessageIds.uuidOrRandom(messageId));
         return root;
     }
 
@@ -31,7 +31,7 @@ public class MessageFactory {
         ObjectNode root = mapper.createObjectNode();
         ObjectNode m = root.putObject("message");
         m.put("status", "NACK");
-        m.put("messageId", Ids.uuidOrRandom(messageId));
+        m.put("messageId", MessageIds.uuidOrRandom(messageId));
         ObjectNode error = m.putObject("error");
         error.put("code", code);
         error.put("message", message);

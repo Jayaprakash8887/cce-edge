@@ -1,9 +1,9 @@
 package org.openphc.cce.edge.onix;
 
-/** Short texts for exceptions. */
-public final class Errors {
+/** Short texts for exceptions, for logs and results. {@code Errors} in {@code cce-beckn-service} (C-15). */
+public final class ExceptionMessages {
 
-    private Errors() {
+    private ExceptionMessages() {
     }
 
     /** The innermost cause, as {@code ClassName: message}. */

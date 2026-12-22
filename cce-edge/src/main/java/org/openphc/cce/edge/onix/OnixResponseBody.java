@@ -5,10 +5,13 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Null-safe reading of JSON. */
-public final class Json {
+/**
+ * Null-safe reading of the JSON body of an answer from ONIX. {@code Json} in {@code cce-beckn-service}
+ * (C-15).
+ */
+public final class OnixResponseBody {
 
-    private Json() {
+    private OnixResponseBody() {
     }
 
     /** The text of a field, or an empty string when the field is missing or not text. */

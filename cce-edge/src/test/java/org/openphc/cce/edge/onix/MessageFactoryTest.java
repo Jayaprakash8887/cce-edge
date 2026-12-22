@@ -34,9 +34,9 @@ class MessageFactoryTest {
             ObjectNode ack = factory.ack(messageId);
             ObjectNode nack = factory.nack(messageId, "30000", "Bad request");
 
-            assertThat(Ids.isUuid(ack.path("message").path("messageId").asString())).as(messageId).isTrue();
-            assertThat(Ids.isUuid(nack.path("message").path("messageId").asString())).as(messageId).isTrue();
+            assertThat(MessageIds.isUuid(ack.path("message").path("messageId").asString())).as(messageId).isTrue();
+            assertThat(MessageIds.isUuid(nack.path("message").path("messageId").asString())).as(messageId).isTrue();
         }
-        assertThat(Ids.isUuid(MESSAGE_ID.toUpperCase())).isTrue();
+        assertThat(MessageIds.isUuid(MESSAGE_ID.toUpperCase())).isTrue();
     }
 }
