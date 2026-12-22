@@ -67,7 +67,7 @@ class OnixClientTest {
 
     @Test
     void postsTheMessageToTheActionsPathUnencoded() {
-        AdapterResult result = client(callerUrl() + "/", Duration.ofSeconds(5)).post("sygnal/deviation/flag", FLAG);
+        OnixResult result = client(callerUrl() + "/", Duration.ofSeconds(5)).post("sygnal/deviation/flag", FLAG);
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.isPermanentRefusal()).isFalse();
@@ -97,7 +97,7 @@ class OnixClientTest {
             default -> "";
         }, 0));
 
-        AdapterResult result = client(callerUrl(), Duration.ofSeconds(5)).post("sygnal/deviation/flag", FLAG);
+        OnixResult result = client(callerUrl(), Duration.ofSeconds(5)).post("sygnal/deviation/flag", FLAG);
 
         assertThat(result.unreachable()).isFalse();
         assertThat(result.status()).isEqualTo(status);
@@ -113,7 +113,7 @@ class OnixClientTest {
     void anAnswerTooLateIsUnreachable() {
         answer.set(new Answer(200, ACK, 2_000));
 
-        AdapterResult result = client(callerUrl(), Duration.ofMillis(300)).post("sygnal/deviation/flag", FLAG);
+        OnixResult result = client(callerUrl(), Duration.ofMillis(300)).post("sygnal/deviation/flag", FLAG);
 
         assertThat(result.unreachable()).isTrue();
         assertThat(result.isSuccess()).isFalse();
@@ -128,7 +128,7 @@ class OnixClientTest {
             closedPort = socket.getLocalPort();
         }
 
-        AdapterResult result = client("http://127.0.0.1:" + closedPort, Duration.ofSeconds(2))
+        OnixResult result = client("http://127.0.0.1:" + closedPort, Duration.ofSeconds(2))
                 .post("sygnal/deviation/flag", FLAG);
 
         assertThat(result.unreachable()).isTrue();

@@ -3,13 +3,15 @@ package org.openphc.cce.edge.onix;
 import tools.jackson.databind.JsonNode;
 
 /**
- * What the adapter answered to a callback. The adapter passes the receiving HMIS's answer back, so
- * this is the HMIS's answer. {@code unreachable} is true when there was no answer at all.
+ * What ONIX's Sygnal caller answered to a post of {@link OnixClient}. ONIX passes the receiver's answer
+ * back, so this is the receiver's answer, or ONIX's own when it could not deliver the message.
+ * {@code unreachable} is true when there was no answer at all. {@code AdapterResult} in
+ * {@code cce-beckn-service} (C-15).
  */
-public record AdapterResult(int status, JsonNode body, boolean unreachable, String detail) {
+public record OnixResult(int status, JsonNode body, boolean unreachable, String detail) {
 
-    public static AdapterResult unreachable(String detail) {
-        return new AdapterResult(0, null, true, detail);
+    public static OnixResult unreachable(String detail) {
+        return new OnixResult(0, null, true, detail);
     }
 
     public boolean isSuccess() {
