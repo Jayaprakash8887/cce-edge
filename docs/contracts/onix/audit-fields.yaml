@@ -1,9 +1,9 @@
 # ONIX audit fields file (otelsetup plug-in, auditFieldsConfig), as ONIX v1.9.4 reads it.
-# Decides which parts of each message ONIX exports to beckn-cce-converter.
+# Decides which parts of each message ONIX exports to the edge's audit converter.
 # Specified in beckn-cce-converter.md section 7.
 #
 # Each hand-off action lists exactly the message paths the converter reads
-# (beckn-cce-converter.md section 4). contracts/tools/check.py checks this.
+# (beckn-cce-converter.md section 4). The edge's AuditFieldsTest checks this.
 #
 # If this file is missing or invalid when ONIX starts, ONIX logs a warning and
 # exports every message in full. The converter still reads only the listed
