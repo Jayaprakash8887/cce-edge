@@ -3,6 +3,7 @@ package org.openphc.cce.edge;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.openphc.cce.common.kafka.IntelligenceTriggerProducer;
 import org.openphc.cce.common.kafka.KafkaTopicProperties;
+import org.openphc.cce.edge.config.EdgeProperties;
 import org.openphc.cce.edge.kafka.NoKafkaIntelligenceTriggerProducer;
 import org.openphc.cce.matcher.MatcherServiceApplication;
 import org.openphc.cce.matcher.config.KafkaConfig;
@@ -12,6 +13,7 @@ import org.openphc.cce.sla.StepSlaServiceApplication;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -22,7 +24,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * The edge: cce-matcher-service, cce-step-sla-service and cce-protocol-service in one process, as
- * libraries, with no change to their code (D-1, C-1).
+ * libraries, with no change to their code (D-1, C-1), and the audit converter, which hands each
+ * referral hand-off from ONIX's audit records to the matcher in the same process (C-13).
  *
  * <p>Beans are named by their full class name. Each service has an {@code ObservabilityConfig}, and
  * the matcher and the protocol service both have a {@code ProtocolDefinitionService}, a
@@ -35,6 +38,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootConfiguration
 @EnableAutoConfiguration
 @EnableScheduling
+@EnableConfigurationProperties(EdgeProperties.class)
 @EntityScan("org.openphc.cce")
 @EnableJpaRepositories(
         basePackages = "org.openphc.cce",

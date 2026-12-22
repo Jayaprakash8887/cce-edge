@@ -9,12 +9,11 @@
 
 ## 1. What this set describes
 
-Two deployables, and the configuration around them:
+One deployable, and the configuration around it:
 
 | Deployable | What it is | New or reused |
 |---|---|---|
-| `beckn-cce-converter` | Receives ONIX's audit log export, keeps only referral hand-offs, turns each into a CloudEvent, and posts it to the CCE Edge over HTTP | New, small, no database |
-| `cce-edge` | One Spring Boot service that runs `cce-matcher-service`, `cce-step-sla-service` and `cce-protocol-service` as libraries. It tracks each referral against a plan definition, judges its deadlines, and sends breaches as Sygnal deviations through ONIX | Mostly reused. Line counts are in [cce-edge-service.md](cce-edge-service.md) section 3.6 |
+| `cce-edge` | One Spring Boot service that runs `cce-matcher-service`, `cce-step-sla-service` and `cce-protocol-service` as libraries. Its audit converter receives ONIX's audit log export, keeps only referral hand-offs, and hands each to the matcher as a CloudEvent, in the same process. It tracks each referral against a plan definition, judges its deadlines, and sends breaches as Sygnal deviations through ONIX | Mostly reused. Line counts are in [cce-edge-service.md](cce-edge-service.md) section 3.6 |
 
 The referral lifecycle and its SLA come from **plan definitions written as FHIR PlanDefinitions**, one per urgency. They are posted to the reused protocol service, and the matcher reads them as it reads any protocol.
 
@@ -24,8 +23,7 @@ flowchart LR
   ONIX -->|"flags raised against this facility"| HMIS
   HMIS -->|"on_flag"| ONIX
   ONIX <-->|"Beckn and Sygnal, signed"| PEER["Counter-party ONIX"]
-  ONIX -->|"audit records, OTLP"| COL["beckn-cce-converter"]
-  COL -->|"CloudEvent over HTTP"| EDGE["cce-edge (matcher, SLA, protocol service)"]
+  ONIX -->|"audit records, OTLP"| EDGE["cce-edge (audit converter, matcher, SLA, protocol service)"]
   EDGE -->|"sygnal/deviation/flag"| ONIX
   ONIX -->|"on_flag"| EDGE
   ONIX -->|"escalated deviations"| CENTRE["Centre (dummy participant)"]
@@ -47,9 +45,9 @@ Deviations are recorded in the edge's database and sent to the counter-party. A 
 | File | Contents |
 |---|---|
 | [architecture.md](architecture.md) | Components, delivery from converter to edge, the end-to-end flow of one referral, the three services in one application, privacy, technology |
-| [beckn-cce-converter.md](beckn-cce-converter.md) | The new converter: input from ONIX, filtering, the hand-off event, the CloudEvent it emits, delivery to the edge and dead letters, configuration, failure behaviour, the ONIX settings it needs |
+| [beckn-cce-converter.md](beckn-cce-converter.md) | The audit converter, a module of the edge: input from ONIX, filtering, the hand-off event, the CloudEvent it builds, delivery to the matcher, configuration, failure behaviour, the ONIX settings it needs |
 | [plan-definition.md](plan-definition.md) | The plan definition, a FHIR PlanDefinition with the edge's extensions: structure, rules, how the edge reads it, the referral plans for each urgency, loading and versions |
-| [cce-edge-service.md](cce-edge-service.md) | The edge service: how it runs the three services as libraries, its numbered code, configuration, database, how a referral is tracked, the intake endpoint |
+| [cce-edge-service.md](cce-edge-service.md) | The edge service: how it runs the three services as libraries, its numbered code, configuration, database, how a referral is tracked, the hand-over to the matcher |
 | [sygnal-exchange.md](sygnal-exchange.md) | Raising a breach as a Sygnal deviation and escalating it, receiving the counter-party's `on_flag`, what the counter-party's HMIS and the centre do, the outbox, ONIX profile and routing |
 | [requirements.md](requirements.md) | Requirements, acceptance scenarios (the demonstration script), known limits |
 | [decisions.md](decisions.md) | Decisions, assumptions, open questions to Sygnal, and what is out of scope, recorded for later |

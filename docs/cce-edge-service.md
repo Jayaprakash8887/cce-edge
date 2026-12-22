@@ -4,7 +4,7 @@
 
 `cce-edge` is one Spring Boot application that runs `cce-matcher-service`, `cce-step-sla-service` and `cce-protocol-service` as libraries, at `release-2.1.0`, with no change to their code (D-1). It adds (section 3):
 
-- an HTTP intake endpoint in place of the matcher's Kafka consumer;
+- the audit converter, which takes ONIX's audit records over OTLP and hands each referral hand-off to the matcher in the same process, in place of the matcher's Kafka consumer ([beckn-cce-converter.md](beckn-cce-converter.md));
 - the Sygnal exchange: deviations sent to the counter-party and escalated to Case Management, and the counter-party's answers received.
 
 The edge offers no read or operations API (D-25).
@@ -21,11 +21,11 @@ cce-edge/
     cce-step-sla-service/
     cce-protocol-service/
   src/main/java/org/openphc/cce/edge/
-                             application class, plan extensions, intake, sygnal
+                             application class, the audit converter, plan extensions, sygnal
   src/main/resources/
     application.yml          (C-3)
     db/edge/                 the matcher's V1 to V8 with the protocol tables (C-4), then V9__edge.sql
-  Dockerfile
+  Dockerfile                 one image, the converter included
 ```
 
 | Choice | Reason |
@@ -60,14 +60,14 @@ The matcher's and the SLA service's referral behaviour is used as it is (D-10, s
 
 | Id | What | Where | Why | Lines |
 |---|---|---|---|---|
-| C-11 | Unique partial index on `protocol_instance (patient_id, protocol_definition_id) WHERE status = 'ACTIVE'` | `V9__edge.sql` | If two events of a new referral were processed at the same moment, each could create an enrolment, because the table has no unique key. With the index, the second insert fails and its transaction is rolled back; the converter retries the event, which then finds the first enrolment. The converter posts an export's events at the same time (CR-13), so two events of a new referral can race | 3 |
+| C-11 | Unique partial index on `protocol_instance (patient_id, protocol_definition_id) WHERE status = 'ACTIVE'` | `V9__edge.sql` | If two events of a new referral were processed at the same moment, each could create an enrolment, because the table has no unique key. With the index, the second insert fails and its transaction is rolled back; the converter hands the event to the matcher again (CR-14), and it then finds the first enrolment. The converter handles several exports at once (CR-2), so two events of a new referral can race | 3 |
 
-### 3.4 Intake without Kafka
+### 3.4 Events without Kafka
 
 | Id | What | Where | Why | Lines |
 |---|---|---|---|---|
 | C-12 | **No Kafka.** `InboundEventConsumer` and `KafkaConfig` are left out of the scan, and Kafka auto-configuration is excluded (C-1, C-3). `IntelligenceTriggerProducer` needs a `KafkaTemplate`, so it is left out too, and the application class declares in its place `NoKafkaIntelligenceTriggerProducer`, a subclass that passes no `KafkaTemplate` and overrides `publishAndConfirm` to log a warning and return `false` | `edge/` | No broker at the edge (D-5). These are the only classes that use Kafka. Other code still calls the producer (`IntelligenceActionEvaluator`, from the matcher and from the SLA service), but the referral plans declare no intelligence actions, so there is never anything to publish. The Kafka libraries stay on the classpath, because `cce-common-util` depends on them | 25 |
-| C-13 | `EventIntakeController`, `POST /edge/v1/events` (section 7). It does what `InboundEventConsumer` did: `facilityService.upsertFacility(event)` and then `matcherEngine.processInboundEvent(event)` | `edge/intake/` | The matcher's entry point without Kafka | 60 |
+| C-13 | The audit converter ([beckn-cce-converter.md](beckn-cce-converter.md)): an OTLP gRPC listener for ONIX's audit records, which builds the matcher's `CloudEventMessage` for each referral hand-off and hands it over in the same process (section 7). It does what `InboundEventConsumer` did: `facilityService.upsertFacility(event)` and then `matcherEngine.processInboundEvent(event)` | `edge/converter/` | The matcher's entry point without Kafka, and with no HTTP hop | 800 |
 
 ### 3.5 Sygnal exchange
 
@@ -86,8 +86,8 @@ The matcher's and the SLA service's referral behaviour is used as it is (D-10, s
 | Reused unchanged, as libraries (matcher, SLA service, protocol service, `cce-common-util`) | about 9,400 |
 | SQL copied from the matcher's and the protocol service's migrations (C-4) | about 1,300 |
 | Copied from `cce-beckn-service` and ported (C-15) | about 350 |
-| New in `cce-edge` (C-1, C-5, C-11 to C-16) | about 950 |
-| New, `beckn-cce-converter` | about 800 |
+| New in `cce-edge`: the audit converter (C-13) | about 800 |
+| New in `cce-edge`: the rest (C-1, C-5, C-11, C-12, C-14 to C-16) | about 900 |
 
 ## 4. Configuration
 
@@ -95,11 +95,12 @@ The matcher's and SLA service's existing keys keep their meaning and defaults. T
 
 | Key | Default | Meaning |
 |---|---|---|
-| `server.port` | `8090` | Local listener: intake, the protocol service's API, actuator |
+| `server.port` | `8090` | Local listener: the protocol service's API, actuator |
+| `cce.edge.converter.otlpPort` | `4317` | OTLP gRPC listener for the installation's ONIX only (CR-1) |
+| `cce.edge.converter.handoffActions`, `cce.edge.converter.maxAttempts`, `cce.edge.converter.initialBackoff` | `confirm, on_confirm, on_status, on_update, cancel`, `5`, `PT0.5S` | The audit converter ([beckn-cce-converter.md](beckn-cce-converter.md) section 8) |
 | `cce.edge.sygnal.port` | `8081` | Sygnal listener for `on_flag`, for the installation's ONIX only (C-16) |
-| `cce.edge.intake.apiKey` | required | Key the converter sends on `POST /edge/v1/events` |
 | `cce.edge.network.id` | required | `networkId` of the Sygnal messages the edge sends |
-| `cce.edge.participantId` | required | The served facility's subscriber id. One per installation (D-31) |
+| `cce.edge.participantId` | required | The served facility's subscriber id, for the converter (CR-7) and the Sygnal exchange. One per installation (D-31) |
 | `cce.edge.onixCallerUrl` | required | The Sygnal caller module of the installation's ONIX |
 | `cce.edge.caseManagement.participantId` | required | Where `MISSED` deviations are escalated (C-14). In this work it is a dummy participant |
 | `cce.edge.registry.url` | required | The network's DeDi registry, the one ONIX's `dediregistry` plug-in uses. Counter-parties are looked up in it (D-24) |
@@ -107,7 +108,7 @@ The matcher's and SLA service's existing keys keep their meaning and defaults. T
 | `cce.edge.notifier.interval` | `PT15S` | How often the deviation notifier runs (C-14) |
 | `cce.edge.outbox.interval`, `cce.edge.outbox.maxAttempts`, `cce.edge.outbox.maxBackoff` | `PT5S`, `20`, `PT1H` | Outbox sender (C-15) |
 | `cce.edge.onix.callTimeout` | `PT10S` | Wait for an answer from ONIX's Sygnal caller |
-| `spring.datasource.hikari.connection-timeout` | `3000` | Milliseconds to wait for a database connection. Below the converter's `edge.timeout` (`PT5S`), so that a database outage is answered `503` and the converter retries and dead-letters the event (CR-14), instead of timing out (AT-10) |
+| `spring.datasource.hikari.connection-timeout` | `3000` | Milliseconds to wait for a database connection. Short, so that during a database outage each of the converter's attempts fails within 3 seconds and the export fails well inside ONIX's 60-second export timeout; ONIX then sends it again (CR-14) |
 | `cce.sla.poll-interval-ms`, `cce.sla.batch-size`, `cce.sla.max-backoff-seconds` | `5000`, `100`, `3600` | As in the SLA service |
 | `spring.flyway.locations` | `classpath:db/edge` | The edge's own migrations (C-4) |
 | `spring.flyway.mixed`, `spring.flyway.postgresql.transactional-lock` | `true`, `false` | V5 runs `CREATE INDEX CONCURRENTLY`, which PostgreSQL refuses inside a transaction and which waits for every open transaction to end. `mixed` runs V5 outside a transaction, as the matcher does. Flyway's transactional lock holds a transaction open for the whole run, so with it V5 waits forever (C-4) |
@@ -142,7 +143,7 @@ One PostgreSQL schema, created by Flyway from the edge's own migrations (C-4).
 
 This is the matcher's and SLA service's existing behaviour, described for a referral. The edge's part is the report in step 7.
 
-1. **Event.** A CloudEvent arrives on `POST /edge/v1/events`. `matcher_event_log` refuses a repeat of `(id, source)`, and the repeat is counted as a duplicate.
+1. **Event.** The converter hands a CloudEvent to the matcher (C-13). `matcher_event_log` refuses a repeat of `(id, source)`, and the repeat is counted as a duplicate.
 2. **Match.** `ResourceTypeDetector` returns `null` for the hand-off event, so the FHIR structural tier finds nothing. Every condition-only trigger, that is every step of every active plan, is evaluated against `{"event": data}` with JSON logic. Each true condition is a match: (plan, step).
 3. **Enrol.** For each match, the referral (`subject`) is enrolled in the plan, or its existing enrolment is used. Any step enrols, not only the entry step. Every step tests the urgency, but the steps after `placed` also take an event with no urgency, so such an answer, or `cancel`, also enrols the referral in the plans of the other urgencies (D-29, L-16).
 4. **Complete.** The step's open instance is completed at the event's `time` (`observedAt`). If it has none, the matcher creates one due at that time and completes it, also when the step was completed before (L-9). For a required step, the matcher schedules a `MET_CONDITION_REACHED` row when the completion is on time.
@@ -159,18 +160,15 @@ Every step runs in the matcher's one transaction per event, as today. An excepti
 
 The SLA evaluator does not wait for the matcher to catch up (L-5).
 
-## 7. Intake endpoint
+## 7. Hand-over to the matcher
 
-`POST /edge/v1/events`, on the local listener.
+The converter hands each event to the matcher in the same process ([beckn-cce-converter.md](beckn-cce-converter.md) section 6). There is no HTTP endpoint for events.
 
 | | |
 |---|---|
-| Authentication | Header `X-API-Key` equal to `cce.edge.intake.apiKey`; otherwise `401` |
-| Body | One `CloudEventMessage` as JSON ([beckn-cce-converter.md](beckn-cce-converter.md) section 5). `Content-Type` `application/cloudevents+json` or `application/json` |
-| Checks | `Content-Type` one of the two above; the body is JSON; `specversion` `1.0`; `id`, `source`, `subject` and `time` present, and `time` a date; `data` an object with `schema` `cce-edge/handoff-event/1`. Otherwise `400` with `{ "error": { "code": "INVALID_EVENT", "message": "<field>" } }`, where `<field>` is `Content-Type`, `body` or the property's name. The answer never repeats the request's content |
-| Processing | `facilityService.upsertFacility(event)`, then `matcherEngine.processInboundEvent(event)`, in the calling thread. The converter posts an export's events at the same time (CR-13), so several events are processed at once. Each event is processed in its own transaction |
-| `202` | Processed, matched or not, or a duplicate |
-| `503` | Processing threw. The transaction was rolled back, and the converter retries |
+| Checks | `specversion` `1.0`; `id`, `source`, `subject` and `time` present; `data` an object with `schema` `cce-edge/handoff-event/1`. The converter builds every event, so an event fails a check only when its record lacks what the event needs, such as a time or a referral id. A failed event is refused, counted by `cce_edge_converter_events_refused_total{reason="INVALID"}` and skipped; the log names the field, never its value |
+| Processing | `facilityService.upsertFacility(event)`, then `matcherEngine.processInboundEvent(event)`, on the thread handling the export. An export's events are handed over one after another; several exports can be in progress at once (CR-2). Each event is processed in its own transaction |
+| Failure | The transaction is rolled back and the converter tries again; if the database stays unavailable, the export fails and ONIX sends it again (CR-14) |
 
 ## 8. Build order
 
@@ -178,16 +176,16 @@ The SLA evaluator does not wait for the matcher to catch up (L-5).
 |---|---|---|
 | 0. ONIX trial | Two ONIX v1.9.4 instances, each with the four modules of D-22 and a stub service behind it. A flag crosses to the stub behind the receiver's flag route, and its `on_flag`, carrying the flag's `messageId`, crosses back to the stub behind the `on_flag` route. A message whose `context.senderId` is not the signer is refused (A-7). A facility's record is found in the registry by subscriber id alone (A-8). The audit export carries the Sygnal traffic as well, and the converter's filter would skip it (CR-6). No edge code is needed | A short report. A failure is settled before step 1 |
 | 1. One application | C-1, C-3, C-4 and C-12. The four repositories resolve as plain jars through `includeBuild`; the application starts with the three services' beans, reads its own `application.yml`, needs no broker, and builds its schema from `db/edge` | A start against an empty PostgreSQL |
-| 2. Audit route | ONIX exports to the converter; the gate checks of [beckn-cce-converter.md](beckn-cce-converter.md) section 7 hold; the converter posts to the edge; C-13 | AT-9 |
+| 2. Audit route | ONIX exports to the edge; the gate checks of [beckn-cce-converter.md](beckn-cce-converter.md) section 7 hold; the converter hands the events to the matcher; C-13 | AT-9 |
 | 3. Referral tracking | C-5 and C-11; the plans of [plan-definition.md](plan-definition.md) section 6, posted through the protocol service | AT-1 to AT-7, AT-12 |
-| 4. Sygnal exchange | C-14 to C-16; ONIX Sygnal profile and routing ([sygnal-exchange.md](sygnal-exchange.md) section 6); the centre's dummy participant | AT-2 to AT-5, AT-10, AT-14, AT-15 |
+| 4. Sygnal exchange | C-14 to C-16; ONIX Sygnal profile and routing ([sygnal-exchange.md](sygnal-exchange.md) section 6); the centre's dummy participant | AT-2 to AT-5, AT-14, AT-15 |
 | 5. Demonstration | The demonstration plan | AT-1 to AT-15, end to end |
 
 Step 3 checks only the tracking part of AT-2 to AT-5: verdicts, due dates, enrolments and `deviation` rows. Their Sygnal checks run in step 4.
 
 ## 9. Observability
 
-The matcher's and SLA service's metrics are kept: events processed, matched, zero-match and duplicate; matching time; SLA transitions applied and skipped; batches failed; transitions due. Added:
+The matcher's and SLA service's metrics are kept: events processed, matched, zero-match and duplicate; matching time; SLA transitions applied and skipped; batches failed; transitions due. The audit converter's are in [beckn-cce-converter.md](beckn-cce-converter.md) section 9. Added for the Sygnal exchange:
 
 | Metric | Meaning |
 |---|---|

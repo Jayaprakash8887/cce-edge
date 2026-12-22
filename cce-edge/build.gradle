@@ -2,7 +2,8 @@
 // cce-edge
 // ==============================================================================
 // One Spring Boot application that runs cce-matcher-service, cce-step-sla-service and
-// cce-protocol-service as libraries, with no change to their code (D-1). The four pinned
+// cce-protocol-service as libraries, with no change to their code (D-1), and the audit converter,
+// which takes ONIX's audit records over OTLP (docs/beckn-cce-converter.md). The four pinned
 // repositories come from libs/ through includeBuild (settings.gradle). Versions follow the
 // services' own builds at release-2.1.0, so the edge and the services agree on Spring Boot.
 // ==============================================================================
@@ -35,8 +36,22 @@ repositories {
 // with its project's plain jar; nothing is published.
 def pinnedLibraries = ['cce-common-util', 'cce-matcher-service', 'cce-step-sla-service', 'cce-protocol-service']
 
+// Spring Boot's dependency management pins gRPC itself (grpc-java.version), and wins over the gRPC
+// BOM below. Without this, gRPC resolves to Boot's version, not grpcVersion.
+ext['grpc-java.version'] = grpcVersion
+
 dependencies {
     pinnedLibraries.each { implementation "org.openphc.cce:${it}" }
+
+    // The edge's own configuration is checked at start (EdgeProperties).
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    // The converter's OTLP logs service, over gRPC (docs/beckn-cce-converter.md section 2).
+    implementation platform("io.grpc:grpc-bom:${grpcVersion}")
+    implementation 'io.grpc:grpc-netty-shaded'
+    implementation 'io.grpc:grpc-protobuf'
+    implementation 'io.grpc:grpc-stub'
+    implementation "io.opentelemetry.proto:opentelemetry-proto:${opentelemetryProtoVersion}"
 
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
@@ -49,9 +64,13 @@ dependencies {
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-postgresql'
     testRuntimeOnly 'org.postgresql:postgresql'
-    // PlanRulesTest checks the example plans against contracts/schemas/plan-definition.schema.json
-    // (draft 2020-12), as the converter's tests check the hand-off event. The converter's version.
+    // Checks the example plans and the built hand-off events against the schemas under
+    // docs/contracts/schemas (draft 2020-12). Version 3 uses Jackson 3, as Boot does; Boot does not
+    // manage it.
     testImplementation 'com.networknt:json-schema-validator:3.0.9'
+    // Reads the converter's test fixtures, OTLP exports kept in the OTLP JSON encoding. Its version
+    // comes from Boot's protobuf BOM, the same as protobuf-java's.
+    testImplementation 'com.google.protobuf:protobuf-java-util'
     // Gradle 9 no longer puts the JUnit Platform launcher on the test classpath itself.
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

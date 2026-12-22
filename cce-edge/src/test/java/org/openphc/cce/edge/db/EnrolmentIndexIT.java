@@ -5,10 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -21,6 +17,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openphc.cce.common.entity.ProtocolDefinition;
+import org.openphc.cce.common.event.CloudEventMessage;
+import org.openphc.cce.edge.converter.delivery.MatcherDelivery;
+import org.openphc.cce.edge.converter.export.ExportHandler.Outcome;
 import org.openphc.cce.edge.support.Plans;
 import org.openphc.cce.edge.support.PostgresIT;
 import org.openphc.cce.matcher.service.ProtocolDefinitionService;
@@ -37,17 +36,17 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * C-11: one {@code ACTIVE} enrolment per referral and plan, kept by V9's partial unique index.
  *
- * <p>The converter posts an export's events at the same time (CR-13), so the first two events of a new
- * referral can be processed at once. The matcher looks for an enrolment and creates one if there is
- * none, with no lock, so both could create one. Here the race is made certain: both events wait for
- * each other before the matcher looks, so both find none and both insert. The index refuses the
- * second, the intake answers it {@code 503}, and the converter's retry then joins the first.
+ * <p>Several exports can be in progress at once (CR-2), so the first two events of a new referral can
+ * be processed at the same moment, each by its own export. The matcher looks for an enrolment and
+ * creates one if there is none, with no lock, so both could create one. Here the race is made
+ * certain: both events wait for each other before the matcher looks, so both find none and both
+ * insert. The index refuses the second, its transaction is rolled back, and the converter's retry
+ * (CR-14) then joins the first.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EnrolmentIndexIT extends PostgresIT {
 
     private static final Path EXAMPLE = Path.of("../docs/contracts/examples/handoff-cloudevent--on_status-accepted.json");
-    private static final String KEY = "test-intake-key";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @LocalServerPort
@@ -59,10 +58,12 @@ class EnrolmentIndexIT extends PostgresIT {
     @Autowired
     private ProtocolDefinitionService matcherProtocols;
 
+    @Autowired
+    private MatcherDelivery delivery;
+
     @MockitoSpyBean
     private ProtocolInstanceService protocolInstances;
 
-    private final HttpClient http = HttpClient.newHttpClient();
     private Plans plans;
     private UUID plan;
 
@@ -99,21 +100,16 @@ class EnrolmentIndexIT extends PostgresIT {
     void twoFirstEventsAtOnceMakeOneEnrolmentAndTheRetryJoinsIt() throws Exception {
         String referral = UUID.randomUUID().toString();
         meetBeforeLookingForTheEnrolment(referral);
-        ObjectNode confirm = event(referral, "confirm", "SENT", null);
-        ObjectNode onConfirm = event(referral, "on_confirm", "RECEIVED", "ACTIVE");
+        CloudEventMessage confirm = event(referral, "confirm", "SENT", null);
+        CloudEventMessage onConfirm = event(referral, "on_confirm", "RECEIVED", "ACTIVE");
 
-        CompletableFuture<HttpResponse<String>> first = postAsync(confirm);
-        CompletableFuture<HttpResponse<String>> second = postAsync(onConfirm);
-        List<Integer> statuses = List.of(first.get(30, TimeUnit.SECONDS).statusCode(),
-                second.get(30, TimeUnit.SECONDS).statusCode());
+        // Two exports at once, one event each.
+        CompletableFuture<Outcome> first = CompletableFuture.supplyAsync(() -> delivery.deliver(List.of(confirm)));
+        CompletableFuture<Outcome> second = CompletableFuture.supplyAsync(() -> delivery.deliver(List.of(onConfirm)));
 
-        assertThat(statuses).containsExactlyInAnyOrder(202, 503);
-        assertThat(enrolments(referral)).containsExactly("ACTIVE");
-
-        // The converter posts the refused event again (CR-14); it now finds the enrolment.
-        ObjectNode loser = statuses.get(0) == 503 ? confirm : onConfirm;
-        assertThat(postAsync(loser).get(30, TimeUnit.SECONDS).statusCode()).isEqualTo(202);
-
+        // The refused event was retried and found the enrolment, so both exports are answered.
+        assertThat(first.get(30, TimeUnit.SECONDS)).isEqualTo(Outcome.ACCEPTED);
+        assertThat(second.get(30, TimeUnit.SECONDS)).isEqualTo(Outcome.ACCEPTED);
         assertThat(enrolments(referral)).containsExactly("ACTIVE");
         assertThat(eventLog(confirm)).containsExactly("MATCHED");
         assertThat(eventLog(onConfirm)).containsExactly("MATCHED");
@@ -154,7 +150,7 @@ class EnrolmentIndexIT extends PostgresIT {
     }
 
     /** The contract example as one of the referral's events, with urgency EMERGENCY. */
-    private static ObjectNode event(String referral, String action, String direction, String lifecycleState)
+    private static CloudEventMessage event(String referral, String action, String direction, String lifecycleState)
             throws Exception {
         ObjectNode event = (ObjectNode) JSON.readTree(Files.readString(EXAMPLE));
         String messageId = UUID.randomUUID().toString();
@@ -173,15 +169,7 @@ class EnrolmentIndexIT extends PostgresIT {
         } else {
             data.put("lifecycleState", lifecycleState);
         }
-        return event;
-    }
-
-    private CompletableFuture<HttpResponse<String>> postAsync(ObjectNode event) {
-        return http.sendAsync(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/edge/v1/events"))
-                        .header("Content-Type", "application/cloudevents+json")
-                        .header("X-API-Key", KEY)
-                        .POST(HttpRequest.BodyPublishers.ofString(event.toString())).build(),
-                HttpResponse.BodyHandlers.ofString());
+        return JSON.treeToValue(event, CloudEventMessage.class);
     }
 
     private void insertEnrolment(String referral, String status) {
@@ -196,8 +184,8 @@ class EnrolmentIndexIT extends PostgresIT {
                 String.class, referral, plan);
     }
 
-    private List<String> eventLog(ObjectNode event) {
+    private List<String> eventLog(CloudEventMessage event) {
         return jdbc.queryForList("SELECT processing_status FROM matcher_event_log WHERE cloudevents_id = ?",
-                String.class, event.get("id").asString());
+                String.class, event.getId());
     }
 }

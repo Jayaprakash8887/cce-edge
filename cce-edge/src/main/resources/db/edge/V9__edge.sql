@@ -8,10 +8,10 @@
 
 -- 1. C-11. The matcher looks for an ACTIVE enrolment and creates one if there is none, with no lock
 -- and no unique key. Two first events of one referral processed at the same moment could each create
--- one: the converter posts an export's events at the same time (CR-13). With this index the second
--- insert fails, its transaction is rolled back and the intake answers 503; the converter posts the
--- event again, and it then finds the first enrolment. Only ACTIVE rows: a referral may have ended
--- enrolments beside its active one.
+-- one: the converter handles several exports at once (CR-2). With this index the second insert fails,
+-- its transaction is rolled back, and the converter hands the event to the matcher again (CR-14); it
+-- then finds the first enrolment. Only ACTIVE rows: a referral may have ended enrolments beside its
+-- active one.
 CREATE UNIQUE INDEX uq_protocol_instance_active_enrollment
     ON protocol_instance (patient_id, protocol_definition_id)
     WHERE status = 'ACTIVE';

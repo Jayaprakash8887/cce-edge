@@ -5,9 +5,9 @@ Machine-readable parts of the specification set. Where a file here and the Markd
 | Path | What it is | Specified in |
 |---|---|---|
 | [schemas/plan-definition.schema.json](schemas/plan-definition.schema.json) | JSON Schema of the FHIR PlanDefinition subset a plan uses, with the edge's extensions. Rules the schema cannot express are applied by `tools/check.py` | [plan-definition.md](../plan-definition.md) |
-| [schemas/handoff-event.schema.json](schemas/handoff-event.schema.json) | JSON Schema of the hand-off event, the `data` of the CloudEvent the converter posts. Closed | [beckn-cce-converter.md](../beckn-cce-converter.md) section 4 |
+| [schemas/handoff-event.schema.json](schemas/handoff-event.schema.json) | JSON Schema of the hand-off event, the `data` of the CloudEvent the converter builds. Closed | [beckn-cce-converter.md](../beckn-cce-converter.md) section 4 |
 | [examples/plans/](examples/plans/) | The referral plans: routine, urgent, emergency, and routine with demonstration timings | [plan-definition.md](../plan-definition.md) section 6 |
-| [examples/handoff-cloudevent--on_status-accepted.json](examples/handoff-cloudevent--on_status-accepted.json) | The matcher's `CloudEventMessage` as the converter posts it, for an acceptance received by the seeker | [beckn-cce-converter.md](../beckn-cce-converter.md) section 5 |
+| [examples/handoff-cloudevent--on_status-accepted.json](examples/handoff-cloudevent--on_status-accepted.json) | The matcher's `CloudEventMessage` as the converter builds it, shown as JSON, for an acceptance received by the seeker | [beckn-cce-converter.md](../beckn-cce-converter.md) section 5 |
 | [examples/deviation-flag--accepted-overdue.json](examples/deviation-flag--accepted-overdue.json) | `sygnal/deviation/flag` raised by the seeker's edge when `accepted` is overdue | [sygnal-exchange.md](../sygnal-exchange.md) section 2.4 |
 | [examples/deviation-on-flag--acknowledged.json](examples/deviation-on-flag--acknowledged.json) | `sygnal/deviation/on_flag` sent by the provider's HMIS | [sygnal-exchange.md](../sygnal-exchange.md) section 3.2 |
 | [onix/audit-fields.yaml](onix/audit-fields.yaml) | The ONIX audit fields file, in `selective` mode: the only message paths ONIX exports to the converter | [beckn-cce-converter.md](../beckn-cce-converter.md) section 7 |
