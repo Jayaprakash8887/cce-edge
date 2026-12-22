@@ -177,7 +177,8 @@ public class RecordFilterTest {
 
     /** The settings of section 8 that the filter and builders read; the rest at their defaults. */
     public static EdgeProperties properties(String participantId, List<String> handoffActions) {
-        return new EdgeProperties(participantId,
+        return new EdgeProperties(participantId, "http://onix:8080/sygnal/caller",
+                new EdgeProperties.Onix(Duration.ofSeconds(10)),
                 new EdgeProperties.Converter(4317, handoffActions, 5, Duration.ofMillis(500)));
     }
 

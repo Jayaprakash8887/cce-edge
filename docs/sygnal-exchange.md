@@ -178,7 +178,7 @@ Every `cce.edge.outbox.interval`, the sender claims `PENDING` rows that are due,
 |---|---|
 | Registry: no record for the receiver, or a `state` other than `live` | `FAILED`, reason `NOT_REGISTERED`. Nothing is sent |
 | Registry: unreachable, timeout or `5xx` | Retry |
-| ONIX: `AdapterResult.isSuccess` | `SENT` |
+| ONIX: `OnixResult.isSuccess` | `SENT` |
 | ONIX: `isPermanentRefusal`: a `4xx` other than `408` or `429`, or a `2xx` carrying a NACK | `FAILED`, reason `REFUSED` |
 | ONIX: anything else: `408`, `429`, `5xx`, unreachable | Retry |
 

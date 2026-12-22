@@ -1,6 +1,8 @@
 cce:
   edge:
     participantId: hmis-a.example.org
+    # Nothing listens there: the tests that post to ONIX make clients of their own.
+    onixCallerUrl: http://127.0.0.1:9/sygnal/caller
     converter:
       # A free port, so a test run never clashes with an ONIX or another edge on 4317.
       otlpPort: 0

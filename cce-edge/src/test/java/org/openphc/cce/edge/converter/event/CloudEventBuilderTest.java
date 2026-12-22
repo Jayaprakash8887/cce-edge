@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.openphc.cce.edge.converter.filter.RecordFilterTest.properties;
 import static org.openphc.cce.edge.converter.filter.RecordFilterTest.records;
 
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -38,6 +41,15 @@ class CloudEventBuilderTest {
         assertThat((JsonNode) json.valueToTree(event)).isEqualTo(expected);
         assertThat(json.readValue(Files.readString(EXAMPLE), CloudEventMessage.class))
                 .usingRecursiveComparison().isEqualTo(event);
+    }
+
+    /** The example's data is a valid hand-off event of the contract schema. */
+    @Test
+    void theContractExamplesDataIsAValidHandoffEvent() throws Exception {
+        try (InputStream schema = Files.newInputStream(HandoffEventBuilderTest.SCHEMA)) {
+            assertThat(SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12).getSchema(schema)
+                    .validate(json.readTree(Files.readString(EXAMPLE)).path("data"))).isEmpty();
+        }
     }
 
     @Test

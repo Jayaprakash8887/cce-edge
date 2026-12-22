@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:cce-edge:schema:plan-definition:3",
   "title": "CCE Edge plan definition",
-  "description": "A referral plan: a FHIR R4 PlanDefinition in the subset the edge uses, with the edge's extensions on its steps. plan-definition.md. Rules this schema cannot express (P-1 across plans, P-3 to P-5, the range of P-7, P-8 to P-12) are applied by tools/check.py.",
+  "description": "A referral plan: a FHIR R4 PlanDefinition in the subset the edge uses, with the edge's extensions on its steps. plan-definition.md. Rules this schema cannot express (P-1 across plans, P-3 to P-5, the range of P-7, P-8 to P-12) are applied by the edge's PlanRulesTest.",
   "type": "object",
   "required": ["resourceType", "url", "version", "title", "status", "action"],
   "properties": {

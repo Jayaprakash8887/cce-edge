@@ -23,8 +23,7 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Which steps each hand-off event completes in each of the four plans (plan-definition.md section 6.1,
  * D-29, L-16), evaluated as the matcher evaluates them: the condition-only triggers its parser extracts
- * from the plan, run by its {@link FhirExpressionEvaluator} against the event's {@code data}. The rows
- * are those of {@code check.py}'s check 3, which this test replaces.
+ * from the plan, run by its {@link FhirExpressionEvaluator} against the event's {@code data}.
  */
 class ConditionMatrixTest {
 
@@ -136,7 +135,7 @@ class ConditionMatrixTest {
         return Arguments.of(description, event, routine, urgent, emergency, demonstration);
     }
 
-    /** A hand-off event's data, as {@code check.py}'s {@code ev} builds it, with the fields given in pairs. */
+    /** A hand-off event's data, a seeker's by default, with the fields given in pairs overriding it. */
     private static ObjectNode ev(String action, String direction, String outcome, String... fields) {
         ObjectNode event = JSON.createObjectNode()
                 .put("schema", "cce-edge/handoff-event/1")
