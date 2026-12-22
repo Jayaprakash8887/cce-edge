@@ -10,7 +10,7 @@
 # No spring.kafka.* or cce.kafka.* keys: the edge has no broker (C-12, R-7).
 #
 # Keys and credentials come from the environment, never from this file (N-7): DB_PASSWORD and
-# CCE_EDGE_INTAKE_API_KEY have no default.
+# CCE_EDGE_PARTICIPANT_ID have no default.
 # ==============================================================================
 
 server:
@@ -32,8 +32,9 @@ spring:
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:20}
       minimum-idle: ${DB_POOL_MIN_IDLE:5}
-      # Below the converter's edge.timeout (PT5S): a database outage is answered 503, so the converter
-      # retries and dead-letters the event instead of timing out (CR-14, AT-10). The services use 30000.
+      # Short, so that during a database outage each of the converter's attempts fails within 3 s, and
+      # all of them end well inside ONIX's 60 s export timeout; the converter then fails the export
+      # and ONIX sends it again (CR-14). The services use 30000.
       connection-timeout: ${DB_CONNECTION_TIMEOUT:3000}
       idle-timeout: ${DB_IDLE_TIMEOUT:600000}
       max-lifetime: ${DB_MAX_LIFETIME:1800000}
@@ -66,9 +67,16 @@ spring:
 
 cce:
   edge:
-    intake:
-      # The key the converter sends as X-API-Key on POST /edge/v1/events (its edge.apiKey).
-      apiKey: ${CCE_EDGE_INTAKE_API_KEY}
+    # The served facility's subscriber id, for Beckn and Sygnal (D-24, D-31). Empty when
+    # CCE_EDGE_PARTICIPANT_ID is unset, so that the check refuses it; without the empty default the
+    # placeholder's own text would be taken as the id.
+    participantId: ${CCE_EDGE_PARTICIPANT_ID:}
+    # The audit converter (beckn-cce-converter.md section 8). handoffActions keeps its default.
+    converter:
+      # OTLP over gRPC from the installation's ONIX only (CR-1).
+      otlpPort: ${CCE_EDGE_CONVERTER_OTLP_PORT:4317}
+      maxAttempts: ${CCE_EDGE_CONVERTER_MAX_ATTEMPTS:5}
+      initialBackoff: ${CCE_EDGE_CONVERTER_INITIAL_BACKOFF:PT0.5S}
   protocol:
     # Matcher and SLA service: parsed plan definitions held in memory.
     parsed-cache-size: ${CCE_PARSED_PROTOCOL_CACHE_SIZE:256}

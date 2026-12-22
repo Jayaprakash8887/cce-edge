@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:cce-edge:schema:handoff-event:1",
   "title": "Hand-off event",
-  "description": "What beckn-cce-converter builds from one ONIX audit record, and sends as the data of the matcher's CloudEventMessage. Closed: no other field may be added. The converter copies values as ONIX exported them and does not check them; ONIX validates each message (decisions.md A-9). beckn-cce-converter.md section 4.",
+  "description": "What the edge's audit converter builds from one ONIX audit record, and hands to the matcher as the data of its CloudEventMessage. Closed: no other field may be added. The converter copies values as ONIX exported them and does not check them; ONIX validates each message (decisions.md A-9). beckn-cce-converter.md section 4.",
   "type": "object",
   "additionalProperties": false,
   "required": [

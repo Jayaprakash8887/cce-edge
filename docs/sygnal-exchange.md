@@ -65,7 +65,7 @@ The notifier reads them from the tables the matcher fills:
 | Referral id | `protocol_instance.patient_id` |
 | Served participant, counter-party's Beckn id, `transactionId` | The hand-off event that first completed the entry step (`placed`): `step_instance.matched_event_id` → `matcher_event_log.data` (`participantId`, `providerId`, `transactionId`) |
 | Counter-party's Sygnal id | Its Beckn subscriber id, `providerId` (D-24) |
-| Receiver's address | Its DeDi registry record, looked up when the flag is sent (section 5) |
+| Receiver's address | Its record in the network's DeDi registry, read when the flag is sent (section 5) |
 | `expectedState` | The `cce-edge-state` of the breached step. Left out when the step has none, as for `received` |
 | `observedState` | The `cce-edge-state` of the furthest step, in plan order, that has a state and a completed instance, such as `PLACED` |
 | `evidenceHash` | The `evidenceHash` of the hand-off event that first completed that step, when it has one |
@@ -171,12 +171,12 @@ The central system is not built in this work (D-7). A dummy participant stands i
 
 Every `cce.edge.outbox.interval`, the sender claims `PENDING` rows that are due, `FOR UPDATE SKIP LOCKED`. It takes only the oldest pending row of each deviation and receiver, so that a closing flag never overtakes the flag it closes. For each row:
 
-1. **Address.** The sender looks up the receiver's record in the network's DeDi registry by its subscriber id, `receiver_id` (D-24), and sets `context.receiverUri` in the row's `payload` to the record's `url`. A record is cached for `cce.edge.registry.cacheTtl`.
+1. **Address.** The sender reads the network's registry, `<cce.edge.registry.url>/query/<cce.edge.network.id>`, and takes the record whose `details.subscriber_id` is the receiver's subscriber id, `receiver_id` (D-24, D-36). It sets `context.receiverUri` in the row's `payload` to the record's `details.url`. The registry's answer is cached for `cce.edge.registry.cacheTtl`.
 2. **Send.** It posts the flag with `OnixClient.post(action, payload)`, copied from `cce-beckn-service`, to the participant's `onixCallerUrl`.
 
 | Result | Outcome |
 |---|---|
-| Registry: no record, a state other than `live`, or not a member of `cce.edge.network.id` | `FAILED`, reason `NOT_REGISTERED`. Nothing is sent |
+| Registry: no record for the receiver, or a `state` other than `live` | `FAILED`, reason `NOT_REGISTERED`. Nothing is sent |
 | Registry: unreachable, timeout or `5xx` | Retry |
 | ONIX: `AdapterResult.isSuccess` | `SENT` |
 | ONIX: `isPermanentRefusal`: a `4xx` other than `408` or `429`, or a `2xx` carrying a NACK | `FAILED`, reason `REFUSED` |
@@ -210,7 +210,7 @@ routingRules:
 
 At the centre, the receiver module routes `sygnal/deviation/flag` to the stub.
 
-**Registry.** Each facility, and the centre, has one subscriber id for its Beckn and its Sygnal modules (D-24). Its DeDi record's `url` is the address of its Sygnal receiver module, such as `https://onix.facility-b.example.org/sygnal/receiver`. The edge reads the record to address a message. ONIX's `dediregistry` plug-in reads it to check signatures.
+**Registry.** Each facility, and the centre, has one subscriber id for its Beckn and its Sygnal modules (D-24). Its DeDi record's `url` is the address of its Sygnal receiver module, such as `https://onix.facility-b.example.org/sygnal/receiver`. The record is in the network's registry, `cce.edge.network.id`, which holds one record per member. The edge reads it by a DeDi `query` of that registry, since a `lookup` needs the record's key id (D-36). ONIX's `dediregistry` plug-in looks it up by key id to check signatures.
 
 **Caller routing**, in the Sygnal caller module. The edge sends its flags through it, and the HMIS sends its `on_flag` answers:
 

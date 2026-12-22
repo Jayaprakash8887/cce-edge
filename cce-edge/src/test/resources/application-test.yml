@@ -1,7 +1,11 @@
 cce:
   edge:
-    intake:
-      apiKey: test-intake-key
+    participantId: hmis-a.example.org
+    converter:
+      # A free port, so a test run never clashes with an ONIX or another edge on 4317.
+      otlpPort: 0
+      # Short waits, so that tests of the retries run in milliseconds.
+      initialBackoff: PT0.02S
   # Short intervals, so tests see the protocol cache refresh and the SLA sweep within seconds.
   protocol:
     refresh-interval-ms: 1000

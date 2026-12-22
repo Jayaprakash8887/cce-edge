@@ -49,9 +49,8 @@ flowchart TB
   HMIS["HMIS + Beckn implementation"]
   ONIX["ONIX"]
   subgraph EDGEBOX["CCE Edge"]
-    COL["beckn-cce-converter (new)"]
     subgraph EDGE["cce-edge service"]
-      INT["Intake: POST /edge/v1/events (new)"]
+      COL["Audit converter, OTLP gRPC :4317 (new)"]
       MAT["Matcher engine (reused)"]
       SLA["SLA evaluator (reused)"]
       PRO["Protocol service (reused)"]
@@ -64,8 +63,7 @@ flowchart TB
   ONIX -->|"sygnal/deviation/flag received"| HMIS
   HMIS -->|"sygnal/deviation/on_flag"| ONIX
   ONIX -->|"hand-off events: OTLP audit records"| COL
-  COL -->|"POST /edge/v1/events"| INT
-  INT --> MAT
+  COL -->|"processInboundEvent, in-process"| MAT
   PRO --> DB
   MAT --> DB
   SLA --> DB
@@ -75,13 +73,12 @@ flowchart TB
   SIN --> DB
 ```
 
-ONIX is one component, as in the reference architecture, with four modules inside (D-22). The settings the edge needs are in [beckn-cce-converter.md](beckn-cce-converter.md) section 7 (audit export) and [sygnal-exchange.md](sygnal-exchange.md) section 6 (Sygnal profile and routing). The CCE Edge box is the two deployables of this set and their database.
+ONIX is one component, as in the reference architecture, with four modules inside (D-22). The settings the edge needs are in [beckn-cce-converter.md](beckn-cce-converter.md) section 7 (audit export) and [sygnal-exchange.md](sygnal-exchange.md) section 6 (Sygnal profile and routing). The CCE Edge box is the one deployable of this set, `cce-edge`, and its database.
 
 | Component | Responsibility | Source |
 |---|---|---|
 | ONIX | Carries the Beckn methods and exports an audit record of each. Signs, verifies and routes the Sygnal methods: flags from the edge to the counter-party's HMIS and to Case Management, and `on_flag` answers back to the edge | Existing, configured |
-| `beckn-cce-converter` | Audit record → hand-off event → the matcher's CloudEvent → posted to the edge | New ([beckn-cce-converter.md](beckn-cce-converter.md)) |
-| `cce-edge` intake | Hands each CloudEvent to `MatcherEngine.processInboundEvent` | New controller of about 60 lines, in place of the matcher's Kafka consumer (C-12, C-13) |
+| Audit converter | Receives ONIX's OTLP export; audit record → hand-off event → the matcher's CloudEvent, handed to `MatcherEngine.processInboundEvent` in the same process, in place of the matcher's Kafka consumer (C-12, C-13) | New, a module of `cce-edge` ([beckn-cce-converter.md](beckn-cce-converter.md)) |
 | Matcher engine | Dedupes events, matches them to plan steps, enrols the referral, completes steps, creates the next steps with their due dates, schedules SLA rows | Reused unchanged, as a library. The edge adds an index (C-11) and reads its plan extensions beside it (C-5) |
 | SLA evaluator | Claims due SLA rows, judges each step `MET`, `OVERDUE` or `MISSED`, records deviations | Reused unchanged, as a library |
 | Protocol service | Takes plans on its existing API, checks them as FHIR PlanDefinitions, and stores them as protocol definitions, which the matcher reads | Reused unchanged, as a library |
@@ -89,19 +86,19 @@ ONIX is one component, as in the reference architecture, with four modules insid
 | `on_flag` receipt | Receives `sygnal/deviation/on_flag`, the counter-party's answer to a flag this edge sent, on a listener of its own, and records the respondent's status | New (C-16) |
 | PostgreSQL | One schema: the matcher's tables, the protocol tables and the edge's Sygnal tables | Existing database engine |
 
-## 2. From converter to edge
+## 2. From converter to matcher
 
-The converter (`beckn-cce-converter`) posts each event to the edge over HTTP. There is no Kafka (D-5).
+The converter, a module of `cce-edge`, hands each event to the matcher in the same process. There is no Kafka and no HTTP hop (D-5, D-35).
 
 | Concern | How it is handled |
 |---|---|
-| Entry point | `POST /edge/v1/events` (C-13). It calls `MatcherEngine.processInboundEvent`, the method the matcher's Kafka consumer called, so matching and everything after it are unchanged |
-| Order of delivery | The converter posts an export's events at the same time while it handles the export (CR-13), so the edge can process a referral's events in any order, and ONIX can export an answer before the request it answers (L-13). Delivery lanes, to keep each referral's order, are recorded for later |
+| Entry point | `MatcherEngine.processInboundEvent` (C-13), the method the matcher's Kafka consumer called, so matching and everything after it are unchanged |
+| Order of delivery | The converter hands an export's events over in the export's order (CR-13). Exports in progress at once are handled at the same time, and ONIX can export an answer before the request it answers, so a referral's events can still be processed out of order (L-13). Delivery lanes, to keep each referral's order, are recorded for later |
 | Duplicates | The matcher's event log refuses a repeated `(id, source)`, as it did for Kafka redeliveries |
-| Retry | The converter retries a failed post with back-off (CR-14). This replaces the matcher's Kafka retry |
-| Events that cannot be processed | The converter writes them to its dead-letter file, which an operator replays (CR-15). This replaces the `cce.events.inbound.dlq` topic |
-| Edge outage | The converter fails ONIX's export, and ONIX retries it. Events survive only as long as ONIX keeps retrying. Accepted for this work (L-1, D-15) |
-| Infrastructure | None beyond the two services and PostgreSQL. The edge reads the network's DeDi registry, which ONIX already uses |
+| Retry | The converter retries an event whose processing fails, with back-off (CR-14). This replaces the matcher's Kafka retry |
+| Events that cannot be processed | Counted and skipped (CR-14). There is no dead-letter topic or file (D-35) |
+| Edge or database outage | The export fails, and ONIX sends it again. Events survive only as long as ONIX keeps retrying. Accepted for this work (L-1, D-15) |
+| Infrastructure | None beyond `cce-edge` and PostgreSQL. The edge reads the network's DeDi registry, which ONIX already uses |
 
 
 ## 3. One referral end to end
