@@ -41,7 +41,7 @@
 
 | Id | Requirement | Detail |
 |---|---|---|
-| R-18 | When a step with a deadline goes `OVERDUE` in a referral that has not ended (R-16), the seeker's edge records a Sygnal deviation and sends a `sygnal/deviation/flag` to the counter-party through its ONIX, addressed from the counter-party's DeDi registry record (D-24). If the counter-party is not registered, not `live` or not in the network, the flag fails and the deviation stays recorded | [sygnal-exchange.md](sygnal-exchange.md) section 2 |
+| R-18 | When a step with a deadline goes `OVERDUE` in a referral that has not ended (R-16), the seeker's edge records a Sygnal deviation and sends a `sygnal/deviation/flag` to the counter-party through its ONIX, addressed from the counter-party's record in the network's DeDi registry (D-24, D-36). If the counter-party has no record there or is not `live`, the flag fails and the deviation stays recorded | [sygnal-exchange.md](sygnal-exchange.md) section 2 |
 | R-20 | When a flagged step is completed, or its referral's terminal step is completed, the edge closes the deviation. It sends the flag again with `reporterStatus` `CLOSED` to the counter-party, unless its first flag failed, and to Case Management if the deviation was escalated | Section 2.2 of that file |
 | R-28 | When the step of an open deviation goes `MISSED`, the edge sends the same report to Case Management, which is a dummy participant in this work | Section 2.1 of that file |
 | R-21 | A flag raised against the facility goes to its HMIS, not to the edge (D-23). The edge refuses a flag with `400` NACK `INVALID_CONTEXT` | Section 3 of that file |

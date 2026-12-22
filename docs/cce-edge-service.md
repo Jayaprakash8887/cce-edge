@@ -74,7 +74,7 @@ The matcher's and the SLA service's referral behaviour is used as it is (D-10, s
 | Id | What | Where | Lines |
 |---|---|---|---|
 | C-14 | Deviation notifier, and the column `deviation.reported_at`. Sends a flag to the counter-party for each `OVERDUE` step, escalates the deviation to Case Management when the step goes `MISSED`, and closes deviations. Sends nothing for a step with no deadline, or for a referral whose terminal step is completed | `edge/sygnal/`, `V9__edge.sql` | 260 |
-| C-15 | Sygnal outbox and sender. `OnixClient`, `AdapterResult`, the `onixRestClient` part of `ClientsConfig`, `MessageFactory.ack` and `nack`, and the helpers `Json`, `Ids` and `Errors` are copied from `cce-beckn-service`. That service is on Spring Boot 3.4 and Jackson 2, so the copies are ported: the package changes, and their Jackson imports move from `com.fasterxml.jackson` to Jackson 3's `tools.jackson`. A DeDi lookup client with a cache addresses each flag (D-24) | `edge/sygnal/`, `edge/onix/` | 320 new, 350 copied |
+| C-15 | Sygnal outbox and sender. `OnixClient`, `AdapterResult`, the `onixRestClient` part of `ClientsConfig`, `MessageFactory.ack` and `nack`, and the helpers `Json`, `Ids` and `Errors` are copied from `cce-beckn-service`. That service is on Spring Boot 3.4 and Jackson 2, so the copies are ported: the package changes, and their Jackson imports move from `com.fasterxml.jackson` to Jackson 3's `tools.jackson`. A registry client with a cache addresses each flag from the network's registry (D-24, D-36) | `edge/sygnal/`, `edge/onix/` | 320 new, 350 copied |
 | C-16 | Sygnal listener on a second port, which handles each message by its `context.action`, whatever the path (D-20), and the `on_flag` handler. It receives no flag: flags go to the HMIS (D-23) | `edge/sygnal/` | 100 |
 
 [sygnal-exchange.md](sygnal-exchange.md) specifies C-14 to C-16.
@@ -99,12 +99,12 @@ The matcher's and SLA service's existing keys keep their meaning and defaults. T
 | `cce.edge.converter.otlpPort` | `4317` | OTLP gRPC listener for the installation's ONIX only (CR-1) |
 | `cce.edge.converter.handoffActions`, `cce.edge.converter.maxAttempts`, `cce.edge.converter.initialBackoff` | `confirm, on_confirm, on_status, on_update, cancel`, `5`, `PT0.5S` | The audit converter ([beckn-cce-converter.md](beckn-cce-converter.md) section 8) |
 | `cce.edge.sygnal.port` | `8081` | Sygnal listener for `on_flag`, for the installation's ONIX only (C-16) |
-| `cce.edge.network.id` | required | `networkId` of the Sygnal messages the edge sends |
+| `cce.edge.network.id` | required | `networkId` of the Sygnal messages the edge sends, and the network's registry, as `<namespace>/<registry>`, where counter-parties are found (D-36) |
 | `cce.edge.participantId` | required | The served facility's subscriber id, for the converter (CR-7) and the Sygnal exchange. One per installation (D-31) |
 | `cce.edge.onixCallerUrl` | required | The Sygnal caller module of the installation's ONIX |
 | `cce.edge.caseManagement.participantId` | required | Where `MISSED` deviations are escalated (C-14). In this work it is a dummy participant |
-| `cce.edge.registry.url` | required | The network's DeDi registry, the one ONIX's `dediregistry` plug-in uses. Counter-parties are looked up in it (D-24) |
-| `cce.edge.registry.timeout`, `cce.edge.registry.cacheTtl` | `PT5S`, `PT1H` | Registry lookups by the outbox sender (C-15) |
+| `cce.edge.registry.url` | required | The DeDi service, the one ONIX's `dediregistry` plug-in uses, such as `https://fabric.nfh.global/registry/dedi`. The edge reads `<url>/query/<cce.edge.network.id>` (D-36) |
+| `cce.edge.registry.timeout`, `cce.edge.registry.cacheTtl` | `PT5S`, `PT1H` | Registry queries by the outbox sender (C-15) |
 | `cce.edge.notifier.interval` | `PT15S` | How often the deviation notifier runs (C-14) |
 | `cce.edge.outbox.interval`, `cce.edge.outbox.maxAttempts`, `cce.edge.outbox.maxBackoff` | `PT5S`, `20`, `PT1H` | Outbox sender (C-15) |
 | `cce.edge.onix.callTimeout` | `PT10S` | Wait for an answer from ONIX's Sygnal caller |
@@ -174,7 +174,7 @@ The converter hands each event to the matcher in the same process ([beckn-cce-co
 
 | Step | Outcome | Shown by |
 |---|---|---|
-| 0. ONIX trial | Two ONIX v1.9.4 instances, each with the four modules of D-22 and a stub service behind it. A flag crosses to the stub behind the receiver's flag route, and its `on_flag`, carrying the flag's `messageId`, crosses back to the stub behind the `on_flag` route. A message whose `context.senderId` is not the signer is refused (A-7). A facility's record is found in the registry by subscriber id alone (A-8). The audit export carries the Sygnal traffic as well, and the converter's filter would skip it (CR-6). No edge code is needed | A short report. A failure is settled before step 1 |
+| 0. ONIX trial | Two ONIX v1.9.4 instances, each with the four modules of D-22 and a stub service behind it. A flag crosses to the stub behind the receiver's flag route, and its `on_flag`, carrying the flag's `messageId`, crosses back to the stub behind the `on_flag` route. A message whose `context.senderId` is not the signer is refused (A-7). A facility's record is found in the network's registry from its subscriber id (A-8). The audit export carries the Sygnal traffic as well, and the converter's filter would skip it (CR-6). No edge code is needed | A short report. A failure is settled before step 1 |
 | 1. One application | C-1, C-3, C-4 and C-12. The four repositories resolve as plain jars through `includeBuild`; the application starts with the three services' beans, reads its own `application.yml`, needs no broker, and builds its schema from `db/edge` | A start against an empty PostgreSQL |
 | 2. Audit route | ONIX exports to the edge; the gate checks of [beckn-cce-converter.md](beckn-cce-converter.md) section 7 hold; the converter hands the events to the matcher; C-13 | AT-9 |
 | 3. Referral tracking | C-5 and C-11; the plans of [plan-definition.md](plan-definition.md) section 6, posted through the protocol service | AT-1 to AT-7, AT-12 |
