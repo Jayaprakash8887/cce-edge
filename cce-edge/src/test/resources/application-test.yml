@@ -6,8 +6,10 @@ cce:
       otlpPort: 0
       # Short waits, so that tests of the retries run in milliseconds.
       initialBackoff: PT0.02S
-  # Short intervals, so tests see the protocol cache refresh and the SLA sweep within seconds.
+  # A short refresh, so tests see the protocol cache refresh within seconds.
   protocol:
     refresh-interval-ms: 1000
+  # The SLA evaluator polls once at start and then not for a day: tests run it themselves, after a
+  # referral's events, so that no poll falls between two of them (SlaRunner).
   sla:
-    poll-interval-ms: 500
+    poll-interval-ms: 86400000
