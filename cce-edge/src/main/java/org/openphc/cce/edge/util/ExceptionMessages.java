@@ -1,6 +1,9 @@
-package org.openphc.cce.edge.onix;
+package org.openphc.cce.edge.util;
 
-/** Short texts for exceptions, for logs and results. {@code Errors} in {@code cce-beckn-service} (C-15). */
+/**
+ * Short texts for exceptions, for logs and results, wherever the edge calls another service. Copied
+ * with the ONIX client from {@code cce-beckn-service}, where it is {@code Errors} (C-15).
+ */
 public final class ExceptionMessages {
 
     private ExceptionMessages() {
