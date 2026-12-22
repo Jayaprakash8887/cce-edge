@@ -174,9 +174,34 @@ Every `cce.edge.outbox.interval`, the sender claims `PENDING` rows that are due,
 1. **Address.** The sender reads the network's registry, `<cce.edge.registry.url>/query/<cce.edge.network.id>`, and takes the record whose `details.subscriber_id` is the receiver's subscriber id, `receiver_id` (D-24, D-36). It sets `context.receiverUri` in the row's `payload` to the record's `details.url`. The registry's answer is cached for `cce.edge.registry.cacheTtl`.
 2. **Send.** It posts the flag with `OnixClient.post(action, payload)`, copied from `cce-beckn-service`, to the participant's `onixCallerUrl`.
 
+```mermaid
+flowchart TB
+  ROW["sygnal_outbox row, PENDING and due:<br/>the oldest pending row of its deviation and receiver,<br/>so a closing flag never overtakes its open flag"]
+  REG["Network's registry: query/&lt;network.id&gt;<br/>record whose details.subscriber_id is receiver_id<br/>answer cached for registry.cacheTtl"]
+  POST["POST to the installation's ONIX Sygnal caller<br/>context.receiverUri = the record's details.url"]
+  NR["FAILED, NOT_REGISTERED<br/>nothing sent"]
+  SENT["SENT"]
+  REF["FAILED, REFUSED"]
+  MAX{"outbox.maxAttempts<br/>reached?"}
+  GU["FAILED, GAVE_UP"]
+  WAIT["wait min(outbox.maxBackoff, 2^attempts s)<br/>keep the same messageId"]
+  ROW --> REG
+  REG -->|"no record, or none live with a url"| NR
+  REG -->|"found"| POST
+  REG -->|"unreachable, timeout, error status,<br/>or no data.records"| MAX
+  POST -->|"success"| SENT
+  POST -->|"4xx other than 408 or 429,<br/>or 2xx carrying a NACK"| REF
+  POST -->|"408, 429, 5xx, or no answer"| MAX
+  MAX -->|"yes"| GU
+  MAX -->|"no"| WAIT
+  WAIT -->|"retry"| ROW
+```
+
+A `FAILED` row is final. The defaults are 1 hour for `registry.cacheTtl` and `outbox.maxBackoff`, and 20 for `outbox.maxAttempts` (cce-edge-service.md section 4).
+
 | Result | Outcome |
 |---|---|
-| Registry: no record for the receiver, or a `state` other than `live` | `FAILED`, reason `NOT_REGISTERED`. Nothing is sent |
+| Registry: no record for the receiver, or none `live` with a `url` | `FAILED`, reason `NOT_REGISTERED`. Nothing is sent |
 | Registry: unreachable, timeout, an error status, or an answer without `data.records` | Retry |
 | ONIX: `OnixResult.isSuccess` | `SENT` |
 | ONIX: `isPermanentRefusal`: a `4xx` other than `408` or `429`, or a `2xx` carrying a NACK | `FAILED`, reason `REFUSED` |
