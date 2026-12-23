@@ -6,11 +6,11 @@ import org.openphc.cce.edge.config.EdgeProperties;
 import org.openphc.cce.edge.sygnal.deviation.SygnalDeviation;
 import org.openphc.cce.edge.sygnal.deviation.SygnalDeviation.ReporterStatus;
 import org.openphc.cce.edge.sygnal.deviation.SygnalDeviationRepository;
-import org.openphc.cce.edge.sygnal.outbox.OutboxRepository;
+import org.openphc.cce.edge.sygnal.outbox.SygnalOutboxRepository;
+import org.openphc.cce.edge.sygnal.report.BreachedStep;
 import org.openphc.cce.edge.sygnal.report.DeviationReportBuilder;
 import org.openphc.cce.edge.sygnal.report.FlagMessageFactory;
 import org.openphc.cce.edge.sygnal.report.ReferralReader;
-import org.openphc.cce.edge.sygnal.report.ReferralReader.BreachedStep;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -31,11 +31,11 @@ public class ClosingPass {
     private final ReferralReader referrals;
     private final DeviationReportBuilder reports;
     private final FlagMessageFactory flags;
-    private final OutboxRepository outbox;
+    private final SygnalOutboxRepository outbox;
     private final String caseManagement;
 
     public ClosingPass(SygnalDeviationRepository deviations, ReferralReader referrals, DeviationReportBuilder reports,
-                       FlagMessageFactory flags, OutboxRepository outbox, EdgeProperties props) {
+                       FlagMessageFactory flags, SygnalOutboxRepository outbox, EdgeProperties props) {
         this.deviations = deviations;
         this.referrals = referrals;
         this.reports = reports;

@@ -17,7 +17,6 @@ import org.openphc.cce.edge.contracts.SygnalExamplesTest;
 import org.openphc.cce.edge.plan.PlanStepExtras;
 import org.openphc.cce.edge.plan.StepExtras;
 import org.openphc.cce.edge.sygnal.report.DeviationReportBuilder.Facts;
-import org.openphc.cce.edge.sygnal.report.ReferralReader.CompletedStep;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;

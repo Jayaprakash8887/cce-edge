@@ -8,8 +8,8 @@ import org.openphc.cce.edge.config.EdgeProperties;
 import org.openphc.cce.edge.onix.OnixClient;
 import org.openphc.cce.edge.onix.OnixResult;
 import org.openphc.cce.edge.sygnal.SygnalMetrics;
-import org.openphc.cce.edge.sygnal.outbox.OutboxRow.FailureReason;
-import org.openphc.cce.edge.sygnal.outbox.OutboxRow.Status;
+import org.openphc.cce.edge.sygnal.outbox.SygnalOutbox.FailureReason;
+import org.openphc.cce.edge.sygnal.outbox.SygnalOutbox.Status;
 import org.openphc.cce.edge.sygnal.registry.RegistryClient;
 import org.openphc.cce.edge.util.ExceptionMessages;
 import org.slf4j.Logger;
@@ -47,14 +47,14 @@ public class OutboxSender implements SchedulingConfigurer {
     /** The most rows one run sends, so that a run ends even while flags keep being queued. */
     static final int MAX_ROWS_PER_RUN = 100;
 
-    private final OutboxRepository outbox;
+    private final SygnalOutboxRepository outbox;
     private final RegistryClient registry;
     private final OnixClient onix;
     private final SygnalMetrics metrics;
     private final TransactionTemplate transaction;
     private final EdgeProperties.Outbox settings;
 
-    public OutboxSender(OutboxRepository outbox, RegistryClient registry, OnixClient onix, SygnalMetrics metrics,
+    public OutboxSender(SygnalOutboxRepository outbox, RegistryClient registry, OnixClient onix, SygnalMetrics metrics,
                         PlatformTransactionManager transactions, EdgeProperties props) {
         this.outbox = outbox;
         this.registry = registry;
@@ -92,7 +92,7 @@ public class OutboxSender implements SchedulingConfigurer {
 
     /** In a transaction: claims one row and handles it. False when no row is due. */
     private boolean sendOne() {
-        Optional<OutboxRow> claimed = outbox.claimNext();
+        Optional<SygnalOutbox> claimed = outbox.claimNext();
         claimed.ifPresent(this::handle);
         return claimed.isPresent();
     }
@@ -115,7 +115,7 @@ public class OutboxSender implements SchedulingConfigurer {
         }
     }
 
-    private void handle(OutboxRow row) {
+    private void handle(SygnalOutbox row) {
         JsonNode payload = row.getPayload().deepCopy();
         Outcome outcome;
         try {
@@ -128,7 +128,7 @@ public class OutboxSender implements SchedulingConfigurer {
         apply(row, payload, row.getAttempts() + 1, outcome);
     }
 
-    private Outcome send(OutboxRow row, JsonNode payload) {
+    private Outcome send(SygnalOutbox row, JsonNode payload) {
         RegistryClient.Lookup lookup = registry.find(row.getReceiverId());
         switch (lookup.result()) {
             case NOT_REGISTERED -> {
@@ -154,7 +154,7 @@ public class OutboxSender implements SchedulingConfigurer {
     }
 
     /** Sets the outcome on the claimed row; Hibernate writes the changed columns at commit. */
-    private void apply(OutboxRow row, JsonNode payload, int attempts, Outcome outcome) {
+    private void apply(SygnalOutbox row, JsonNode payload, int attempts, Outcome outcome) {
         row.setPayload(payload);
         row.setAttempts(attempts);
         row.setLastStatusCode(outcome.statusCode());
@@ -178,7 +178,7 @@ public class OutboxSender implements SchedulingConfigurer {
         }
     }
 
-    private void fail(OutboxRow row, JsonNode payload, int attempts, FailureReason reason, String detail) {
+    private void fail(SygnalOutbox row, JsonNode payload, int attempts, FailureReason reason, String detail) {
         row.setStatus(Status.FAILED);
         row.setFailureReason(reason);
         metrics.outboxFailed(reason);
@@ -194,7 +194,7 @@ public class OutboxSender implements SchedulingConfigurer {
         return wait.compareTo(maxBackoff) < 0 ? wait : maxBackoff;
     }
 
-    private static String describe(OutboxRow row, JsonNode payload, int attempts) {
+    private static String describe(SygnalOutbox row, JsonNode payload, int attempts) {
         JsonNode message = payload.path("message");
         return "deviation " + row.getDeviationId() + ", referral " + message.path("transitionRef").asString("?")
                 + ", " + message.path("reporterStatus").asString("?") + " to " + row.getReceiverId()

@@ -6,7 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
-import org.openphc.cce.edge.sygnal.outbox.OutboxRow.FailureReason;
+import org.openphc.cce.edge.sygnal.outbox.SygnalOutbox.FailureReason;
 import org.openphc.cce.edge.sygnal.registry.RegistryClient;
 import org.springframework.stereotype.Component;
 

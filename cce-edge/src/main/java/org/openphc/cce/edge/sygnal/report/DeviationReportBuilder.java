@@ -8,8 +8,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.openphc.cce.edge.plan.PlanStepExtras;
 import org.openphc.cce.edge.plan.StepExtras;
-import org.openphc.cce.edge.sygnal.report.ReferralReader.BreachedStep;
-import org.openphc.cce.edge.sygnal.report.ReferralReader.CompletedStep;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;

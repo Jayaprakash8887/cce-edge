@@ -4,7 +4,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
-import org.openphc.cce.edge.sygnal.outbox.OutboxRow.Status;
+import org.openphc.cce.edge.sygnal.outbox.SygnalOutbox.Status;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -12,7 +12,7 @@ import tools.jackson.databind.JsonNode;
 
 /** {@code sygnal_outbox} (sygnal-exchange.md sections 4 and 5). */
 @Repository
-public interface OutboxRepository extends JpaRepository<OutboxRow, UUID> {
+public interface SygnalOutboxRepository extends JpaRepository<SygnalOutbox, UUID> {
 
     /**
      * Claims one due {@code PENDING} row and locks it until the transaction ends. Rows another
@@ -34,9 +34,9 @@ public interface OutboxRepository extends JpaRepository<OutboxRow, UUID> {
              ORDER BY o.next_attempt_at, o.created_at
              LIMIT 1
              FOR UPDATE SKIP LOCKED""")
-    Optional<OutboxRow> claimNext();
+    Optional<SygnalOutbox> claimNext();
 
-    Optional<OutboxRow> findFirstByDeviationIdAndReceiverIdOrderByCreatedAtAscIdAsc(UUID deviationId,
+    Optional<SygnalOutbox> findFirstByDeviationIdAndReceiverIdOrderByCreatedAtAscIdAsc(UUID deviationId,
                                                                                     String receiverId);
 
     long countByStatus(Status status);
@@ -47,7 +47,7 @@ public interface OutboxRepository extends JpaRepository<OutboxRow, UUID> {
      */
     default UUID queue(UUID deviationId, String participantId, String receiverId, JsonNode payload) {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        return save(OutboxRow.builder()
+        return save(SygnalOutbox.builder()
                 .deviationId(deviationId)
                 .participantId(participantId)
                 .receiverId(receiverId)

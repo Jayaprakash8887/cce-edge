@@ -4,6 +4,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
+import org.openphc.cce.common.entity.Deviation;
+import org.openphc.cce.common.enums.DeviationType;
 import org.openphc.cce.edge.config.EdgeProperties;
 import org.openphc.cce.edge.plan.StepExtras;
 import org.openphc.cce.edge.sygnal.SygnalMetrics;
@@ -11,16 +13,15 @@ import org.openphc.cce.edge.sygnal.SygnalMetrics.Withheld;
 import org.openphc.cce.edge.sygnal.deviation.SygnalDeviation;
 import org.openphc.cce.edge.sygnal.deviation.SygnalDeviation.ReporterStatus;
 import org.openphc.cce.edge.sygnal.deviation.SygnalDeviationRepository;
-import org.openphc.cce.edge.sygnal.outbox.OutboxRepository;
+import org.openphc.cce.edge.sygnal.outbox.SygnalOutboxRepository;
+import org.openphc.cce.edge.sygnal.report.BreachedStep;
 import org.openphc.cce.edge.sygnal.report.DeviationReportBuilder;
 import org.openphc.cce.edge.sygnal.report.DeviationReportBuilder.Facts;
 import org.openphc.cce.edge.sygnal.report.FlagMessageFactory;
 import org.openphc.cce.edge.sygnal.report.ReferralReader;
-import org.openphc.cce.edge.sygnal.report.ReferralReader.BreachedStep;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -35,10 +36,6 @@ public class NewDeviationRowHandler {
 
     private static final Logger log = LoggerFactory.getLogger(NewDeviationRowHandler.class);
 
-    /** A {@code deviation} row the SLA evaluator or the matcher wrote. */
-    record DeviationRow(UUID id, UUID stepInstanceId, String type, OffsetDateTime detectedAt) {
-    }
-
     /**
      * Handling the row failed for a reason other than the database: the edge's own error. The caller
      * marks the row reported in a new transaction, so that it is not claimed first at every run.
@@ -47,25 +44,26 @@ public class NewDeviationRowHandler {
 
         final UUID rowId;
 
-        RowFailed(DeviationRow row, RuntimeException cause) {
-            super("deviation " + row.id() + " (" + row.type() + ") could not be handled", cause);
-            this.rowId = row.id();
+        RowFailed(Deviation row, RuntimeException cause) {
+            super("deviation " + row.getId() + " (" + row.getDeviationType() + ") could not be handled", cause);
+            this.rowId = row.getId();
         }
     }
 
-    private final JdbcClient jdbc;
+    private final UnreportedDeviationRepository rows;
     private final ReferralReader referrals;
     private final DeviationReportBuilder reports;
     private final FlagMessageFactory flags;
     private final SygnalDeviationRepository deviations;
-    private final OutboxRepository outbox;
+    private final SygnalOutboxRepository outbox;
     private final SygnalMetrics metrics;
     private final String caseManagement;
 
-    public NewDeviationRowHandler(JdbcClient jdbc, ReferralReader referrals, DeviationReportBuilder reports,
-                         FlagMessageFactory flags, SygnalDeviationRepository deviations, OutboxRepository outbox,
-                         SygnalMetrics metrics, EdgeProperties props) {
-        this.jdbc = jdbc;
+    public NewDeviationRowHandler(UnreportedDeviationRepository rows, ReferralReader referrals,
+                                  DeviationReportBuilder reports, FlagMessageFactory flags,
+                                  SygnalDeviationRepository deviations, SygnalOutboxRepository outbox,
+                                  SygnalMetrics metrics, EdgeProperties props) {
+        this.rows = rows;
         this.referrals = referrals;
         this.reports = reports;
         this.flags = flags;
@@ -77,7 +75,7 @@ public class NewDeviationRowHandler {
 
     /** In the caller's transaction: claims one new row, handles it, and marks it. False when none is left. */
     public boolean handleNext() {
-        Optional<DeviationRow> claimed = claim();
+        Optional<Deviation> claimed = rows.claimNext();
         claimed.ifPresent(row -> {
             try {
                 handle(row);
@@ -86,64 +84,44 @@ public class NewDeviationRowHandler {
             } catch (RuntimeException e) {
                 throw new RowFailed(row, e);
             }
-            markReported(row.id());
+            rows.markReported(row.getId());
         });
         return claimed.isPresent();
     }
 
     /** In the caller's transaction. */
     void markReported(UUID rowId) {
-        jdbc.sql("UPDATE deviation SET reported_at = now() WHERE id = :id").param("id", rowId).update();
+        rows.markReported(rowId);
     }
 
-    /**
-     * The oldest row not yet handled, locked; rows another notifier holds are skipped (N-5). A
-     * {@code MISSED} row waits until its step's {@code OVERDUE} row is handled, so that the deviation
-     * it escalates exists.
-     */
-    private Optional<DeviationRow> claim() {
-        return jdbc.sql("""
-                        SELECT d.id, d.step_instance_id, d.deviation_type, d.detected_at
-                          FROM deviation d
-                         WHERE d.reported_at IS NULL
-                           AND NOT (d.deviation_type = 'MISSED' AND EXISTS (
-                                 SELECT 1 FROM deviation o
-                                  WHERE o.step_instance_id = d.step_instance_id
-                                    AND o.deviation_type = 'OVERDUE' AND o.reported_at IS NULL))
-                         ORDER BY d.detected_at, d.id
-                         LIMIT 1
-                         FOR UPDATE SKIP LOCKED""")
-                .query((rs, i) -> new DeviationRow(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-                        rs.getString(3), rs.getObject(4, OffsetDateTime.class)))
-                .optional();
-    }
-
-    private void handle(DeviationRow row) {
-        if ("ORDER_VIOLATION".equals(row.type())) {
+    private void handle(Deviation row) {
+        if (row.getDeviationType() == DeviationType.ORDER_VIOLATION) {
             // Recorded, not sent (D-13).
             return;
         }
-        BreachedStep step = referrals.step(row.stepInstanceId())
-                .orElseThrow(() -> new IllegalStateException("No step_instance " + row.stepInstanceId()));
+        UUID stepInstanceId = row.getStepInstance().getId();
+        BreachedStep step = referrals.step(stepInstanceId)
+                .orElseThrow(() -> new IllegalStateException("No step_instance " + stepInstanceId));
         Optional<StepExtras> extras = referrals.extras(step);
         if (extras.isEmpty() || !extras.get().hasDeadline()) {
             withhold(row, step, Withheld.NO_DEADLINE);
         } else if (referrals.hasEnded(step)) {
             withhold(row, step, Withheld.REFERRAL_ENDED);
-        } else if ("OVERDUE".equals(row.type())) {
+        } else if (row.getDeviationType() == DeviationType.OVERDUE) {
             raise(row, step, extras.get());
-        } else if ("MISSED".equals(row.type())) {
+        } else if (row.getDeviationType() == DeviationType.MISSED) {
             escalate(step);
         }
     }
 
-    private void withhold(DeviationRow row, BreachedStep step, Withheld reason) {
+    private void withhold(Deviation row, BreachedStep step, Withheld reason) {
         metrics.deviationWithheld(reason);
-        log.info("{} not sent, {}: referral {}, step {}", row.type(), reason, step.referralId(), step.actionId());
+        log.info("{} not sent, {}: referral {}, step {}",
+                row.getDeviationType(), reason, step.referralId(), step.actionId());
     }
 
     /** OVERDUE: a new Sygnal deviation, flagged to the counter-party. */
-    private void raise(DeviationRow row, BreachedStep step, StepExtras extras) {
+    private void raise(Deviation row, BreachedStep step, StepExtras extras) {
         if (deviations.findByStepInstanceId(step.stepInstanceId()).isPresent()) {
             return;
         }
@@ -156,7 +134,7 @@ public class NewDeviationRowHandler {
         }
         Facts facts = found.get();
         UUID id = UUID.randomUUID();
-        ObjectNode report = reports.report(id, facts, ReporterStatus.OPEN.name(), row.detectedAt().toInstant());
+        ObjectNode report = reports.report(id, facts, ReporterStatus.OPEN.name(), row.getDetectedAt().toInstant());
         deviations.save(SygnalDeviation.builder()
                 .id(id)
                 .participantId(facts.participantId())

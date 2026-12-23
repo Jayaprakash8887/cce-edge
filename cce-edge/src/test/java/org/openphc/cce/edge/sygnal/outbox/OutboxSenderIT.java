@@ -29,8 +29,8 @@ import org.openphc.cce.edge.config.EdgeProperties;
 import org.openphc.cce.edge.onix.OnixClient;
 import org.openphc.cce.edge.support.PostgresIT;
 import org.openphc.cce.edge.sygnal.SygnalMetrics;
-import org.openphc.cce.edge.sygnal.outbox.OutboxRow.FailureReason;
-import org.openphc.cce.edge.sygnal.outbox.OutboxRow.Status;
+import org.openphc.cce.edge.sygnal.outbox.SygnalOutbox.FailureReason;
+import org.openphc.cce.edge.sygnal.outbox.SygnalOutbox.Status;
 import org.openphc.cce.edge.sygnal.registry.RegistryClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -49,13 +49,15 @@ import tools.jackson.databind.node.ObjectNode;
 class OutboxSenderIT extends PostgresIT {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Path FLAG = Path.of("..", "docs", "contracts", "examples", "deviation-flag--accepted-overdue.json");
+    private static final Path FLAG =
+            Path.of("..", "docs", "contracts", "examples", "deviation-flag--accepted-overdue.json");
     private static final Path REGISTRY = Path.of("src", "test", "resources", "registry", "query-test-network.json");
     private static final String NETWORK = "test.example.org/test_network_registry";
     private static final String PROVIDER = "hmis-b.example.org";
     private static final String CENTRE = "centre.example.org";
     private static final String ACK = "{\"message\":{\"status\":\"ACK\"}}";
-    private static final String NACK = "{\"message\":{\"status\":\"NACK\",\"error\":{\"code\":\"30001\",\"message\":\"bad flag\"}}}";
+    private static final String NACK =
+            "{\"message\":{\"status\":\"NACK\",\"error\":{\"code\":\"30001\",\"message\":\"bad flag\"}}}";
     private static final int MAX_ATTEMPTS = 3;
 
     /** What a stand-in answers: a status, a body, and how long it waits first. */
@@ -101,7 +103,7 @@ class OutboxSenderIT extends PostgresIT {
     @Autowired
     OutboxSender sender;
     @Autowired
-    OutboxRepository outbox;
+    SygnalOutboxRepository outbox;
     @Autowired
     JdbcClient jdbc;
     @Autowired
@@ -123,7 +125,7 @@ class OutboxSenderIT extends PostgresIT {
 
         assertThat(sender.sendDue()).isEqualTo(1);
 
-        OutboxRow sent = outbox.findById(row).orElseThrow();
+        SygnalOutbox sent = outbox.findById(row).orElseThrow();
         assertThat(sent.getStatus()).isEqualTo(Status.SENT);
         assertThat(sent.getFailureReason()).isNull();
         assertThat(sent.getAttempts()).isEqualTo(1);
@@ -145,14 +147,16 @@ class OutboxSenderIT extends PostgresIT {
     @Test
     void aReceiverWithNoLiveRecordFailsAndIsNotSent() {
         UUID deviation = deviation();
-        UUID absent = outbox.queue(deviation, "hmis-a.example.org", "hmis-x.example.org", flag(deviation, "hmis-x.example.org", "OPEN"));
-        UUID revoked = outbox.queue(deviation, "hmis-a.example.org", "hmis-c.example.org", flag(deviation, "hmis-c.example.org", "OPEN"));
+        UUID absent = outbox.queue(deviation, "hmis-a.example.org", "hmis-x.example.org",
+                flag(deviation, "hmis-x.example.org", "OPEN"));
+        UUID revoked = outbox.queue(deviation, "hmis-a.example.org", "hmis-c.example.org",
+                flag(deviation, "hmis-c.example.org", "OPEN"));
         double before = failed(FailureReason.NOT_REGISTERED);
 
         assertThat(sender.sendDue()).isEqualTo(2);
 
         for (UUID id : List.of(absent, revoked)) {
-            OutboxRow row = outbox.findById(id).orElseThrow();
+            SygnalOutbox row = outbox.findById(id).orElseThrow();
             assertThat(row.getStatus()).isEqualTo(Status.FAILED);
             assertThat(row.getFailureReason()).isEqualTo(FailureReason.NOT_REGISTERED);
             assertThat(row.getLastStatusCode()).isNull();
@@ -176,7 +180,7 @@ class OutboxSenderIT extends PostgresIT {
         makeDue(row);
         sender.sendDue();
 
-        OutboxRow refused = outbox.findById(row).orElseThrow();
+        SygnalOutbox refused = outbox.findById(row).orElseThrow();
         assertThat(refused.getStatus()).isEqualTo(Status.FAILED);
         assertThat(refused.getFailureReason()).isEqualTo(FailureReason.REFUSED);
         assertThat(refused.getLastStatusCode()).isEqualTo(status);
@@ -197,7 +201,7 @@ class OutboxSenderIT extends PostgresIT {
         UUID row = outbox.queue(deviation, "hmis-a.example.org", PROVIDER, flag(deviation, PROVIDER, "OPEN"));
 
         sender.sendDue();
-        OutboxRow first = outbox.findById(row).orElseThrow();
+        SygnalOutbox first = outbox.findById(row).orElseThrow();
         assertThat(first.getStatus()).isEqualTo(Status.PENDING);
         assertThat(first.getAttempts()).isEqualTo(1);
         assertThat(first.getLastStatusCode()).isEqualTo(status);
@@ -223,7 +227,7 @@ class OutboxSenderIT extends PostgresIT {
 
         REGISTRY_ANSWER.set(new Answer(503, "", 0));
         sender.sendDue();
-        OutboxRow afterRegistry = outbox.findById(row).orElseThrow();
+        SygnalOutbox afterRegistry = outbox.findById(row).orElseThrow();
         assertThat(afterRegistry.getStatus()).isEqualTo(Status.PENDING);
         assertThat(afterRegistry.getLastStatusCode()).isNull();
         assertThat(RECEIVED).isEmpty();
@@ -234,7 +238,7 @@ class OutboxSenderIT extends PostgresIT {
         ONIX_ANSWER.set(flag -> null);
         makeDue(row);
         sender.sendDue();
-        OutboxRow afterOnix = outbox.findById(row).orElseThrow();
+        SygnalOutbox afterOnix = outbox.findById(row).orElseThrow();
         assertThat(afterOnix.getStatus()).isEqualTo(Status.PENDING);
         assertThat(afterOnix.getAttempts()).isEqualTo(2);
         assertThat(afterOnix.getLastStatusCode()).isNull();
@@ -255,7 +259,7 @@ class OutboxSenderIT extends PostgresIT {
         makeDue(row);
         sender.sendDue();
 
-        OutboxRow gaveUp = outbox.findById(row).orElseThrow();
+        SygnalOutbox gaveUp = outbox.findById(row).orElseThrow();
         assertThat(gaveUp.getStatus()).isEqualTo(Status.FAILED);
         assertThat(gaveUp.getFailureReason()).isEqualTo(FailureReason.GAVE_UP);
         assertThat(gaveUp.getAttempts()).isEqualTo(MAX_ATTEMPTS);
@@ -390,7 +394,8 @@ class OutboxSenderIT extends PostgresIT {
         UUID step = UUID.randomUUID();
         UUID deviation = UUID.randomUUID();
         jdbc.sql("INSERT INTO protocol_definition (id, url, version, status, definition)"
-                + " VALUES (:id, :url, '1.0.0', 'ACTIVE', '{}')").param("id", plan).param("url", "urn:test:" + plan).update();
+                + " VALUES (:id, :url, '1.0.0', 'ACTIVE', '{}')")
+                .param("id", plan).param("url", "urn:test:" + plan).update();
         jdbc.sql("INSERT INTO protocol_instance (id, patient_id, protocol_definition_id, enrolled_at, status)"
                 + " VALUES (:id, :referral, :plan, now(), 'ACTIVE')")
                 .param("id", enrolment).param("referral", "referral-" + step).param("plan", plan).update();
@@ -398,7 +403,8 @@ class OutboxSenderIT extends PostgresIT {
                 + " VALUES (:id, :enrolment, 'accepted', 'NOT_STARTED', 'must')")
                 .param("id", step).param("enrolment", enrolment).update();
         jdbc.sql("""
-                        INSERT INTO sygnal_deviation (id, participant_id, counterparty_id, referral_id, step_instance_id,
+                        INSERT INTO sygnal_deviation (id, participant_id, counterparty_id, referral_id,
+                                                      step_instance_id,
                                                       deviation_type, severity, expected_state, observed_state,
                                                       reporter_status, report)
                         VALUES (:id, 'hmis-a.example.org', :provider, :referral, :step,
@@ -413,7 +419,7 @@ class OutboxSenderIT extends PostgresIT {
     }
 
     /** How long after its last attempt a row waits. */
-    private Duration waitAfter(OutboxRow row) {
+    private Duration waitAfter(SygnalOutbox row) {
         OffsetDateTime now = jdbc.sql("SELECT now()").query(OffsetDateTime.class).single();
         return Duration.between(now, row.getNextAttemptAt());
     }

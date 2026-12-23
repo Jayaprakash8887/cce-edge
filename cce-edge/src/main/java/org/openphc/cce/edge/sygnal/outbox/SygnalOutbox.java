@@ -32,7 +32,7 @@ import tools.jackson.databind.JsonNode;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class OutboxRow {
+public class SygnalOutbox {
 
     public enum Status {
         PENDING, SENT, FAILED
