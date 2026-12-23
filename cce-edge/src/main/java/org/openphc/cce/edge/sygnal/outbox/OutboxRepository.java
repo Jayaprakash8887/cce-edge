@@ -119,6 +119,23 @@ public class OutboxRepository {
                 .update();
     }
 
+    /**
+     * Whether the first flag of the deviation to the receiver failed (sygnal-exchange.md section 2.2).
+     * False when none was queued, or when it is still pending or was sent.
+     */
+    public boolean firstFlagFailed(UUID deviationId, String receiverId) {
+        return jdbc.sql("""
+                        SELECT status FROM sygnal_outbox
+                         WHERE sygnal_deviation_id = :deviation AND receiver_id = :receiver
+                         ORDER BY created_at, id LIMIT 1""")
+                .param("deviation", deviationId)
+                .param("receiver", receiverId)
+                .query(String.class)
+                .optional()
+                .map(Status.FAILED.name()::equals)
+                .orElse(false);
+    }
+
     public long countPending() {
         return jdbc.sql("SELECT count(*) FROM sygnal_outbox WHERE status = 'PENDING'").query(Long.class).single();
     }

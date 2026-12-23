@@ -16,8 +16,9 @@ import org.springframework.validation.FieldError;
 
 /**
  * The edge's own keys (cce-edge-service.md section 4) and the converter's (beckn-cce-converter.md
- * section 8): the defaults, and no start without the participant id, the ONIX caller's address, the
- * network id or the registry's address, or with an invalid value.
+ * section 8): the defaults, and no start without a required key (the participant id, the ONIX caller's
+ * address, the network id, the registry's address, Case Management's participant id), or with an
+ * invalid value.
  */
 class EdgePropertiesTest {
 
@@ -25,9 +26,10 @@ class EdgePropertiesTest {
     private static final String ONIX = "cce.edge.onixCallerUrl=http://onix:8080/sygnal/caller";
     private static final String NETWORK = "cce.edge.network.id=sygnal.example.org/demo_network_registry";
     private static final String REGISTRY = "cce.edge.registry.url=https://registry.example.org/dedi";
-    private static final String[] REQUIRED = {PARTICIPANT, ONIX, NETWORK, REGISTRY};
-    private static final String[] REQUIRED_KEYS = {
-            "cce.edge.participantId", "cce.edge.onixCallerUrl", "cce.edge.network.id", "cce.edge.registry.url"};
+    private static final String CENTRE = "cce.edge.caseManagement.participantId=centre.example.org";
+    private static final String[] REQUIRED = {PARTICIPANT, ONIX, NETWORK, REGISTRY, CENTRE};
+    private static final String[] REQUIRED_KEYS = {"cce.edge.participantId", "cce.edge.onixCallerUrl",
+            "cce.edge.network.id", "cce.edge.registry.url", "cce.edge.caseManagement.participantId"};
 
     @EnableConfigurationProperties(EdgeProperties.class)
     static class Binding {
@@ -51,6 +53,8 @@ class EdgePropertiesTest {
             assertThat(properties.outbox().interval()).isEqualTo(Duration.ofSeconds(5));
             assertThat(properties.outbox().maxAttempts()).isEqualTo(20);
             assertThat(properties.outbox().maxBackoff()).isEqualTo(Duration.ofHours(1));
+            assertThat(properties.caseManagement().participantId()).isEqualTo("centre.example.org");
+            assertThat(properties.notifier().interval()).isEqualTo(Duration.ofSeconds(15));
             assertThat(properties.converter().otlpPort()).isEqualTo(4317);
             assertThat(properties.converter().handoffActions())
                     .containsExactly("confirm", "on_confirm", "on_status", "on_update", "cancel");
@@ -86,6 +90,8 @@ class EdgePropertiesTest {
             "cce.edge.outbox.interval=0s                 | cce.edge.outbox.interval",
             "cce.edge.outbox.maxAttempts=0               | cce.edge.outbox.maxAttempts",
             "cce.edge.outbox.maxBackoff=500ms            | cce.edge.outbox.maxBackoff",
+            "cce.edge.caseManagement.participantId=      | cce.edge.caseManagement.participantId",
+            "cce.edge.notifier.interval=0s               | cce.edge.notifier.interval",
             "cce.edge.converter.otlpPort=-1              | cce.edge.converter.otlpPort",
             "cce.edge.converter.otlpPort=65536           | cce.edge.converter.otlpPort",
             "cce.edge.converter.handoffActions=          | cce.edge.converter.handoffActions",
@@ -97,7 +103,7 @@ class EdgePropertiesTest {
 
     /**
      * application.yml takes the required keys from CCE_EDGE_PARTICIPANT_ID, CCE_EDGE_ONIX_CALLER_URL,
-     * CCE_EDGE_NETWORK_ID and CCE_EDGE_REGISTRY_URL. Unset, each is empty and refused, rather than the
+     * CCE_EDGE_NETWORK_ID, CCE_EDGE_REGISTRY_URL and CCE_EDGE_CASE_MANAGEMENT_PARTICIPANT_ID. Unset, each is empty and refused, rather than the
      * placeholder's own text taken as its value.
      */
     @Test
@@ -108,13 +114,15 @@ class EdgePropertiesTest {
         withApplicationYml.withSystemProperties("CCE_EDGE_PARTICIPANT_ID=hmis-b.example.org",
                 "CCE_EDGE_ONIX_CALLER_URL=http://onix-b:8080/sygnal/caller",
                 "CCE_EDGE_NETWORK_ID=sygnal.example.org/demo_network_registry",
-                "CCE_EDGE_REGISTRY_URL=https://registry.example.org/dedi").run(context -> {
+                "CCE_EDGE_REGISTRY_URL=https://registry.example.org/dedi",
+                "CCE_EDGE_CASE_MANAGEMENT_PARTICIPANT_ID=centre.example.org").run(context -> {
             assertThat(context).hasNotFailed();
             EdgeProperties properties = context.getBean(EdgeProperties.class);
             assertThat(properties.participantId()).isEqualTo("hmis-b.example.org");
             assertThat(properties.onixCallerUrl()).isEqualTo("http://onix-b:8080/sygnal/caller");
             assertThat(properties.network().id()).isEqualTo("sygnal.example.org/demo_network_registry");
             assertThat(properties.registry().url()).isEqualTo("https://registry.example.org/dedi");
+            assertThat(properties.caseManagement().participantId()).isEqualTo("centre.example.org");
         });
     }
 

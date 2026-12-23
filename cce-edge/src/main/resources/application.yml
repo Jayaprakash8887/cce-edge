@@ -10,8 +10,8 @@
 # No spring.kafka.* or cce.kafka.* keys: the edge has no broker (C-12, R-7).
 #
 # Keys and credentials come from the environment, never from this file (N-7): DB_PASSWORD and
-# CCE_EDGE_PARTICIPANT_ID, CCE_EDGE_ONIX_CALLER_URL, CCE_EDGE_NETWORK_ID and CCE_EDGE_REGISTRY_URL
-# have no default.
+# CCE_EDGE_PARTICIPANT_ID, CCE_EDGE_ONIX_CALLER_URL, CCE_EDGE_NETWORK_ID, CCE_EDGE_REGISTRY_URL and
+# CCE_EDGE_CASE_MANAGEMENT_PARTICIPANT_ID have no default.
 # ==============================================================================
 
 server:
@@ -88,6 +88,13 @@ cce:
       url: ${CCE_EDGE_REGISTRY_URL:}
       timeout: ${CCE_EDGE_REGISTRY_TIMEOUT:PT5S}
       cacheTtl: ${CCE_EDGE_REGISTRY_CACHE_TTL:PT1H}
+    # Where a deviation whose step goes MISSED is escalated (C-14): Case Management's subscriber id.
+    # In this work a dummy participant. Required, and empty when unset, as participantId.
+    caseManagement:
+      participantId: ${CCE_EDGE_CASE_MANAGEMENT_PARTICIPANT_ID:}
+    # The deviation notifier (sygnal-exchange.md section 2).
+    notifier:
+      interval: ${CCE_EDGE_NOTIFIER_INTERVAL:PT15S}
     # The outbox sender (sygnal-exchange.md section 5).
     outbox:
       interval: ${CCE_EDGE_OUTBOX_INTERVAL:PT5S}

@@ -34,7 +34,7 @@ The deviation notifier turns these rows into Sygnal messages. It runs every `cce
 
 ### 2.1 Pass 1: new rows
 
-The notifier claims `deviation` rows with `reported_at IS NULL`, oldest `detected_at` first, `FOR UPDATE SKIP LOCKED`, at most 100. It handles each row by the first line of this table that fits, and then sets `reported_at`.
+The notifier claims `deviation` rows with `reported_at IS NULL`, oldest `detected_at` first, `FOR UPDATE SKIP LOCKED`, at most 100. A `MISSED` row waits until its step's `OVERDUE` row is handled, as the SLA evaluator can write both in one sweep. The notifier handles each row by the first line of this table that fits, and then sets `reported_at`. The Sygnal deviation, its queued flags and `reported_at` are written in one transaction (R-24). If handling a row fails for a reason other than the database, the row is marked reported, nothing is sent, and the error is logged, so that the row does not block the rows after it. If the database fails, the row is left for the next run.
 
 | Row | What the notifier does |
 |---|---|
@@ -49,7 +49,7 @@ A deviation is escalated even when its flag to the counter-party failed. Case Ma
 
 ### 2.2 Pass 2: closing
 
-For each `sygnal_deviation` with `reporterStatus` `OPEN`, the notifier checks whether its step is now `COMPLETED`, or whether its referral has ended. If so, it sets `reporterStatus` to `CLOSED`, and queues the report again with the same `id`:
+For each `sygnal_deviation` with `reporterStatus` `OPEN`, locked `FOR UPDATE SKIP LOCKED` in a transaction of its own, the notifier checks whether its step is now `COMPLETED`, or whether its referral has ended. If so, it sets `reporterStatus` to `CLOSED`, and queues the report again with the same `id`:
 
 - to the counter-party, unless the first flag to the counter-party failed;
 - to Case Management, if the deviation was escalated and that flag did not fail.
@@ -63,7 +63,7 @@ The notifier reads them from the tables the matcher fills:
 | Value | Source |
 |---|---|
 | Referral id | `protocol_instance.patient_id` |
-| Served participant, counter-party's Beckn id, `transactionId` | The hand-off event that first completed the entry step (`placed`): `step_instance.matched_event_id` → `matcher_event_log.data` (`participantId`, `providerId`, `transactionId`) |
+| Served participant, counter-party's Beckn id, `transactionId` | The hand-off event that first completed the entry step (`placed`): `step_instance.matched_event_id` → `matcher_event_log.data` (`participantId`, `providerId`, `transactionId`). When the matcher created `placed` without its `confirm` (L-2, L-13), the event that first completed any step of the referral: every event of a referral carries the same parties and `transactionId` |
 | Counter-party's Sygnal id | Its Beckn subscriber id, `providerId` (D-24) |
 | Receiver's address | Its record in the network's DeDi registry, read when the flag is sent (section 5) |
 | `expectedState` | The `cce-edge-state` of the breached step. Left out when the step has none, as for `received` |

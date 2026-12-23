@@ -1,5 +1,6 @@
 package org.openphc.cce.edge.plan;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -39,7 +40,16 @@ public class PlanStepExtras {
      * @throws IllegalStateException when no plan is stored under that id
      */
     public Optional<StepExtras> of(UUID protocolDefinitionId, String stepId) {
-        return Optional.ofNullable(plans.computeIfAbsent(protocolDefinitionId, this::read).get(stepId));
+        return Optional.ofNullable(steps(protocolDefinitionId).get(stepId));
+    }
+
+    /**
+     * The extras of every step of the plan, by step id, in the plan's order.
+     *
+     * @throws IllegalStateException when no plan is stored under that id
+     */
+    public Map<String, StepExtras> steps(UUID protocolDefinitionId) {
+        return plans.computeIfAbsent(protocolDefinitionId, this::read);
     }
 
     private Map<String, StepExtras> read(UUID protocolDefinitionId) {
@@ -51,13 +61,13 @@ public class PlanStepExtras {
         return steps(JSON.readTree(definition));
     }
 
-    /** Each top-level action is a step: a plan has no nested actions (P-2). */
-    static Map<String, StepExtras> steps(JsonNode plan) {
+    /** Each top-level action is a step: a plan has no nested actions (P-2). Kept in the plan's order. */
+    public static Map<String, StepExtras> steps(JsonNode plan) {
         Map<String, StepExtras> steps = new LinkedHashMap<>();
         for (JsonNode action : plan.path("action")) {
             steps.put(action.path("id").asString(), extras(action));
         }
-        return Map.copyOf(steps);
+        return Collections.unmodifiableMap(steps);
     }
 
     private static StepExtras extras(JsonNode action) {
