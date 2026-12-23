@@ -79,6 +79,7 @@ class SygnalListenerIT extends PostgresIT {
         JsonNode body = JSON.readTree(answer.body());
         assertThat(body.at("/message/status").asString()).isEqualTo("ACK");
         assertThat(body.at("/message/messageId").asString()).isEqualTo("0f1e2d3c-4b5a-4968-8776-655443322110");
+        assertThat(body.at("/message").has("error")).isFalse();
         SygnalDeviation stored = deviations.findById(deviation.getId()).orElseThrow();
         assertThat(stored.getRespondentStatus()).isEqualTo("ACKNOWLEDGED");
         assertThat(stored.getRespondentStatusAt()).isAfterOrEqualTo(sent.truncatedTo(ChronoUnit.MILLIS));
@@ -128,12 +129,18 @@ class SygnalListenerIT extends PostgresIT {
         ObjectNode flag = onFlag();
         ((ObjectNode) flag.get("context")).put("action", "sygnal/deviation/flag");
 
-        assertRefused(post(sygnalPort.localPort(), "/", flag), "INVALID_CONTEXT");
+        HttpResponse<String> answer = post(sygnalPort.localPort(), "/", flag);
+
+        assertRefused(answer, "INVALID_CONTEXT");
+        assertThat(JSON.readTree(answer.body()).at("/message/messageId").asString())
+                .isEqualTo("0f1e2d3c-4b5a-4968-8776-655443322110");
     }
 
     @Test
     void aBodyThatIsNotAMessageIsRefused() throws Exception {
-        assertRefused(post(sygnalPort.localPort(), "/", "not json"), "INVALID_CONTEXT");
+        HttpResponse<String> notJson = post(sygnalPort.localPort(), "/", "not json");
+        assertRefused(notJson, "INVALID_CONTEXT");
+        assertThat(JSON.readTree(notJson.body()).at("/message").has("messageId")).isFalse();
         assertRefused(post(sygnalPort.localPort(), "/", "{}"), "INVALID_CONTEXT");
     }
 

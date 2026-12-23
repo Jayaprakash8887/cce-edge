@@ -2,6 +2,7 @@ package org.openphc.cce.edge.sygnal.listener;
 
 import org.openphc.cce.edge.onix.OnixResponseBody;
 import org.openphc.cce.edge.sygnal.listener.OnFlagHandler.Result;
+import org.openphc.cce.edge.sygnal.listener.dto.SygnalAck;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -10,7 +11,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The Sygnal listener (C-16, sygnal-exchange.md section 3). {@link SygnalPortConfig} sends every
@@ -38,7 +38,7 @@ public class SygnalListenerController {
     }
 
     @PostMapping(path = PATH, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ObjectNode> receive(@RequestBody(required = false) byte[] body) {
+    public ResponseEntity<SygnalAck> receive(@RequestBody(required = false) byte[] body) {
         JsonNode request = OnixResponseBody.parseOrNull(json, body);
         JsonNode context = request == null ? null : request.get("context");
         String messageId = OnixResponseBody.text(context, "messageId");
@@ -52,29 +52,20 @@ public class SygnalListenerController {
         }
         Result result = onFlag.handle(context, request.get("message"));
         return switch (result) {
-            case ACK -> ResponseEntity.ok(ack(messageId, "ACK"));
+            case ACK -> ResponseEntity.ok(SygnalAck.ack(orNull(messageId)));
             case INVALID_CONTEXT -> nack(messageId, result, "context.receiverId is not this facility");
             case UNKNOWN_DEVIATION -> nack(messageId, result, "message.id names no deviation this facility raised");
             case PARTY_MISMATCH -> nack(messageId, result, "context.senderId is not the deviation's counter-party");
         };
     }
 
-    private ResponseEntity<ObjectNode> nack(String messageId, Result code, String reason) {
-        ObjectNode body = ack(messageId, "NACK");
-        ObjectNode error = ((ObjectNode) body.get("message")).putObject("error");
-        error.put("code", code.name());
-        error.put("message", reason);
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    private static ResponseEntity<SygnalAck> nack(String messageId, Result code, String reason) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(SygnalAck.nack(orNull(messageId), code.name(), reason));
     }
 
-    /** Sygnal's {@code Ack} body; {@code messageId} echoes the request's, and is left out when it had none. */
-    private ObjectNode ack(String messageId, String status) {
-        ObjectNode body = json.createObjectNode();
-        ObjectNode message = body.putObject("message");
-        message.put("status", status);
-        if (!messageId.isEmpty()) {
-            message.put("messageId", messageId);
-        }
-        return body;
+    /** {@code messageId} echoes the request's, and is left out when it had none. */
+    private static String orNull(String messageId) {
+        return messageId.isEmpty() ? null : messageId;
     }
 }
