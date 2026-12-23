@@ -37,6 +37,10 @@ EXPOSE 8090
 # CCE_EDGE_CONVERTER_OTLP_PORT.
 EXPOSE 4317
 
+# The Sygnal listener, for on_flag from the installation's ONIX only (C-16, N-8). Follows
+# CCE_EDGE_SYGNAL_PORT.
+EXPOSE 8081
+
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
     CMD ["/usr/bin/wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8090/actuator/health"]
 

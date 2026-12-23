@@ -18,8 +18,9 @@ import org.springframework.validation.annotation.Validated;
  * code that reads it.
  *
  * <p>The edge does not start without the participant id, the ONIX caller's address, the network id, the
- * registry's address or Case Management's participant id: binding fails, and the message names the key. application.yml gives each an empty default, so that an unset
- * variable is refused rather than taken as the placeholder's own text.
+ * registry's address or Case Management's participant id: binding fails, and the message names the
+ * key. application.yml gives each an empty default, so that an unset variable is refused rather than
+ * taken as the placeholder's own text.
  *
  * @param participantId the subscriber id of the facility this installation serves, the same for
  *                      Beckn and Sygnal (D-24). One per installation (D-31)
@@ -43,6 +44,7 @@ public record EdgeProperties(
         @DefaultValue @Valid Outbox outbox,
         @DefaultValue @Valid CaseManagement caseManagement,
         @DefaultValue @Valid Notifier notifier,
+        @DefaultValue @Valid Sygnal sygnal,
         @DefaultValue @Valid Converter converter) {
 
     /** Calls to the installation's ONIX (C-15). */
@@ -63,7 +65,10 @@ public record EdgeProperties(
 
     /** The DeDi service the outbox sender reads the network's registry from (C-15, D-36). */
     public record Registry(
-            /** Such as {@code https://fabric.nfh.global/registry/dedi}. The edge reads {@code <url>/query/<network.id>}. */
+            /**
+             * Such as {@code https://fabric.nfh.global/registry/dedi}. The edge reads
+             * {@code <url>/query/<network.id>}.
+             */
             @NotBlank String url,
             /** The wait for a connection and for the registry's answer. */
             @DefaultValue("PT5S") @NotNull @DurationMin(millis = 1) Duration timeout,
@@ -91,6 +96,12 @@ public record EdgeProperties(
     public record Notifier(
             /** The wait between two runs of the notifier. */
             @DefaultValue("PT15S") @NotNull @DurationMin(millis = 1) Duration interval) {
+    }
+
+    /** The Sygnal listener, for {@code on_flag} (C-16, sygnal-exchange.md section 3). */
+    public record Sygnal(
+            /** Its port, for the installation's ONIX only (N-8). {@code 0} picks a free port. */
+            @DefaultValue("8081") @Min(0) @Max(65535) int port) {
     }
 
     /** The audit converter (docs/beckn-cce-converter.md section 8). */

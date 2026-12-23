@@ -100,6 +100,10 @@ cce:
       interval: ${CCE_EDGE_OUTBOX_INTERVAL:PT5S}
       maxAttempts: ${CCE_EDGE_OUTBOX_MAX_ATTEMPTS:20}
       maxBackoff: ${CCE_EDGE_OUTBOX_MAX_BACKOFF:PT1H}
+    # The Sygnal listener: on_flag from the installation's ONIX only (C-16, N-8). It serves nothing
+    # else, and nothing else serves it.
+    sygnal:
+      port: ${CCE_EDGE_SYGNAL_PORT:8081}
     # The audit converter (beckn-cce-converter.md section 8). handoffActions keeps its default.
     converter:
       # OTLP over gRPC from the installation's ONIX only (CR-1).

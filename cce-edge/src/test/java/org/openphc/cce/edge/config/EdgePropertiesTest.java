@@ -55,6 +55,7 @@ class EdgePropertiesTest {
             assertThat(properties.outbox().maxBackoff()).isEqualTo(Duration.ofHours(1));
             assertThat(properties.caseManagement().participantId()).isEqualTo("centre.example.org");
             assertThat(properties.notifier().interval()).isEqualTo(Duration.ofSeconds(15));
+            assertThat(properties.sygnal().port()).isEqualTo(8081);
             assertThat(properties.converter().otlpPort()).isEqualTo(4317);
             assertThat(properties.converter().handoffActions())
                     .containsExactly("confirm", "on_confirm", "on_status", "on_update", "cancel");
@@ -92,23 +93,27 @@ class EdgePropertiesTest {
             "cce.edge.outbox.maxBackoff=500ms            | cce.edge.outbox.maxBackoff",
             "cce.edge.caseManagement.participantId=      | cce.edge.caseManagement.participantId",
             "cce.edge.notifier.interval=0s               | cce.edge.notifier.interval",
+            "cce.edge.sygnal.port=-1                     | cce.edge.sygnal.port",
+            "cce.edge.sygnal.port=65536                  | cce.edge.sygnal.port",
             "cce.edge.converter.otlpPort=-1              | cce.edge.converter.otlpPort",
             "cce.edge.converter.otlpPort=65536           | cce.edge.converter.otlpPort",
             "cce.edge.converter.handoffActions=          | cce.edge.converter.handoffActions",
             "cce.edge.converter.maxAttempts=0            | cce.edge.converter.maxAttempts",
             "cce.edge.converter.initialBackoff=0s        | cce.edge.converter.initialBackoff"})
     void refusesToStartWithAnInvalidValue(String setting, String key) {
-        runner.withPropertyValues(REQUIRED).withPropertyValues(setting.strip()).run(context -> assertRefused(context, key));
+        runner.withPropertyValues(REQUIRED).withPropertyValues(setting.strip())
+                .run(context -> assertRefused(context, key));
     }
 
     /**
      * application.yml takes the required keys from CCE_EDGE_PARTICIPANT_ID, CCE_EDGE_ONIX_CALLER_URL,
-     * CCE_EDGE_NETWORK_ID, CCE_EDGE_REGISTRY_URL and CCE_EDGE_CASE_MANAGEMENT_PARTICIPANT_ID. Unset, each is empty and refused, rather than the
-     * placeholder's own text taken as its value.
+     * CCE_EDGE_NETWORK_ID, CCE_EDGE_REGISTRY_URL and CCE_EDGE_CASE_MANAGEMENT_PARTICIPANT_ID. Unset,
+     * each is empty and refused, rather than the placeholder's own text taken as its value.
      */
     @Test
     void takesTheRequiredKeysFromTheEnvironmentOnly() {
-        ApplicationContextRunner withApplicationYml = runner.withInitializer(new ConfigDataApplicationContextInitializer());
+        ApplicationContextRunner withApplicationYml =
+                runner.withInitializer(new ConfigDataApplicationContextInitializer());
 
         withApplicationYml.run(context -> assertRefused(context, REQUIRED_KEYS));
         withApplicationYml.withSystemProperties("CCE_EDGE_PARTICIPANT_ID=hmis-b.example.org",

@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import org.openphc.cce.edge.sygnal.listener.OnFlagHandler;
 import org.openphc.cce.edge.sygnal.outbox.SygnalOutbox.FailureReason;
 import org.openphc.cce.edge.sygnal.registry.RegistryClient;
 import org.springframework.stereotype.Component;
@@ -23,6 +24,7 @@ public class SygnalMetrics {
     static final String DEVIATIONS_REPORTED = "cce.edge.deviations.reported";
     static final String DEVIATIONS_ESCALATED = "cce.edge.deviations.escalated";
     static final String DEVIATIONS_WITHHELD = "cce.edge.deviations.withheld";
+    static final String ON_FLAG_RECEIVED = "cce.edge.on_flag.received";
 
     /** Why the notifier sent nothing for an OVERDUE or MISSED row (sygnal-exchange.md section 2.1). */
     public enum Withheld {
@@ -36,6 +38,7 @@ public class SygnalMetrics {
     private final Map<FailureReason, Counter> failed = new EnumMap<>(FailureReason.class);
     private final Map<RegistryClient.Result, Counter> lookups = new EnumMap<>(RegistryClient.Result.class);
     private final Map<Withheld, Counter> withheld = new EnumMap<>(Withheld.class);
+    private final Map<OnFlagHandler.Result, Counter> onFlags = new EnumMap<>(OnFlagHandler.Result.class);
     private final Counter escalated;
     private final MeterRegistry registry;
 
@@ -55,6 +58,10 @@ public class SygnalMetrics {
         for (Withheld reason : Withheld.values()) {
             withheld.put(reason, Counter.builder(DEVIATIONS_WITHHELD).tag("reason", reason.name())
                     .description("Breaches the notifier sent nothing for").register(registry));
+        }
+        for (OnFlagHandler.Result result : OnFlagHandler.Result.values()) {
+            onFlags.put(result, Counter.builder(ON_FLAG_RECEIVED).tag("result", result.name())
+                    .description("on_flag answers received, by the edge's answer").register(registry));
         }
         escalated = Counter.builder(DEVIATIONS_ESCALATED)
                 .description("Deviations sent to Case Management").register(registry);
@@ -84,5 +91,9 @@ public class SygnalMetrics {
 
     public void registryLookup(RegistryClient.Result result) {
         lookups.get(result).increment();
+    }
+
+    public void onFlagReceived(OnFlagHandler.Result result) {
+        onFlags.get(result).increment();
     }
 }

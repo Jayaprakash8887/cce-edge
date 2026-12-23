@@ -184,6 +184,7 @@ public class RecordFilterTest {
                 new EdgeProperties.Outbox(Duration.ofSeconds(5), 20, Duration.ofHours(1)),
                 new EdgeProperties.CaseManagement("centre.example.org"),
                 new EdgeProperties.Notifier(Duration.ofSeconds(15)),
+                new EdgeProperties.Sygnal(8081),
                 new EdgeProperties.Converter(4317, handoffActions, 5, Duration.ofMillis(500)));
     }
 

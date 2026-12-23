@@ -111,7 +111,7 @@ The full example is [contracts/examples/deviation-flag--accepted-overdue.json](c
 
 The edge's Sygnal listener, on port `cce.edge.sygnal.port`, takes one message: `sygnal/deviation/on_flag` (C-16). It takes a `POST` at any path, and handles the message by its `context.action` (D-20). Before a message arrives, ONIX has already checked its signature and checked it against the Sygnal schema. Any other action is refused with `400` NACK `INVALID_CONTEXT`.
 
-A refusal always uses a `4xx` status, never a `2xx` with a NACK body, so that the sender's ONIX records it as refused.
+A refusal always uses a `4xx` status, never a `2xx` with a NACK body, so that the sender's ONIX records it as refused. Its body is Sygnal's `Nack`: `message.status` is `NACK`, `message.messageId` repeats the request's `context.messageId`, and `message.error.code` is the code the table below gives. A body that is not JSON, or has no `context`, is refused as another action is. The Sygnal port serves only the listener, and the listener is served on no other port (N-8).
 
 ### 3.1 `sygnal/deviation/on_flag` (C-16)
 
@@ -121,6 +121,8 @@ A refusal always uses a `4xx` status, never a `2xx` with a NACK body, so that th
 | 2 | `message.id` names a `sygnal_deviation` of that participant | `400` NACK `UNKNOWN_DEVIATION` |
 | 3 | `context.senderId` is that deviation's counter-party | `400` NACK `PARTY_MISMATCH` |
 | 4 | Store `respondentStatus` and the time, and answer `200` ACK | |
+
+A `message.id` that is not a UUID names no deviation (`UNKNOWN_DEVIATION`). The time stored is when the edge received the answer. `cce_edge_on_flag_received_total{result}` counts each `on_flag` by the edge's answer: `ACK`, or the NACK code.
 
 The edge does not check that `respondentStatus` is present: Sygnal says an `on_flag` carries it, and ONIX checks the message against the Sygnal schema before it arrives. The answer changes nothing else: not the referral, and not the deviation's `reporterStatus`. Sygnal does not yet say what an answer should change, or how long a reporter should wait for one (O-11, O-12). If no answer comes, the deviation simply has no respondent's status.
 
