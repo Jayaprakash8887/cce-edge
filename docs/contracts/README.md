@@ -15,9 +15,9 @@ Machine-readable parts of the specification set. Where a file here and the Markd
 
 ## Checks
 
-The edge's tests check every file here, in CI, on each change to `cce-edge/` or `docs/contracts/`. Run them with `./gradlew check` in `cce-edge/`. Each uses the edge's own code where there is one:
+The edge's tests check every file here, in CI, on each change to the edge or to `docs/contracts/`. Run them with `./gradlew check` at the repository's root. Each uses the edge's own code where there is one:
 
-| What is checked | Test, under `cce-edge/src/test/java/org/openphc/cce/edge/` |
+| What is checked | Test, under `src/test/java/org/openphc/cce/edge/` |
 |---|---|
 | Each plan against its schema and rules P-1 to P-12, with offsets read by the matcher's `PlanDefinitionParser` (P-7) | `plan/PlanRulesTest` |
 | Each plan posted through the protocol service, and referrals tracked against it as [plan-definition.md](../plan-definition.md) section 6 states | `tracking/*IT`, `plan/PlanStepExtrasIT` |

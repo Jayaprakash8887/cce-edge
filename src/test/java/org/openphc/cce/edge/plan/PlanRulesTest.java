@@ -46,7 +46,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 class PlanRulesTest {
 
-    private static final Path SCHEMAS = Path.of("../docs/contracts/schemas");
+    private static final Path SCHEMAS = Path.of("docs/contracts/schemas");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static final Pattern STEP_ID = Pattern.compile("^[a-z][a-z0-9_]{0,63}$");

@@ -46,7 +46,7 @@ import tools.jackson.databind.node.ObjectNode;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EnrolmentIndexIT extends PostgresIT {
 
-    private static final Path EXAMPLE = Path.of("../docs/contracts/examples/handoff-cloudevent--on_status-accepted.json");
+    private static final Path EXAMPLE = Path.of("docs/contracts/examples/handoff-cloudevent--on_status-accepted.json");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @LocalServerPort

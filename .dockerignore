@@ -1,0 +1,4 @@
+# The image takes only the boot jar (see Dockerfile). Since the build moved to the repository's
+# root, the context would otherwise carry the submodules, the docs and .git.
+*
+!build/libs/cce-edge.jar

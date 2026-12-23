@@ -6,13 +6,25 @@ on:
   push:
     branches: [main, demo]
     paths:
-      - 'cce-edge/**'
+      - 'src/**'
+      - 'libs/**'
+      - 'gradle/**'
+      - '*.gradle'
+      - 'gradle.properties'
+      - 'gradlew*'
+      - 'Dockerfile'
       - 'docs/contracts/**'
       - '.gitmodules'
       - '.github/workflows/cce-edge.yml'
   pull_request:
     paths:
-      - 'cce-edge/**'
+      - 'src/**'
+      - 'libs/**'
+      - 'gradle/**'
+      - '*.gradle'
+      - 'gradle.properties'
+      - 'gradlew*'
+      - 'Dockerfile'
       - 'docs/contracts/**'
       - '.gitmodules'
       - '.github/workflows/cce-edge.yml'
@@ -23,9 +35,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: cce-edge
     steps:
       - uses: actions/checkout@v4
         with:

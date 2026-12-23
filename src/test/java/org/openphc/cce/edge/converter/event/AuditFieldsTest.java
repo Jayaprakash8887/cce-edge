@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class AuditFieldsTest {
 
-    static final Path AUDIT_FIELDS = Path.of("..", "docs", "contracts", "onix", "audit-fields.yaml");
+    static final Path AUDIT_FIELDS = Path.of("docs", "contracts", "onix", "audit-fields.yaml");
 
     @Test
     void listsExactlyThePathsTheBuilderReadsForEachHandoffAction() throws IOException {

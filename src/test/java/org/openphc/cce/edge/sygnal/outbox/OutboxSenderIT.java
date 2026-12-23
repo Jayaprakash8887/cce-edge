@@ -50,7 +50,7 @@ class OutboxSenderIT extends PostgresIT {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Path FLAG =
-            Path.of("..", "docs", "contracts", "examples", "deviation-flag--accepted-overdue.json");
+            Path.of("docs", "contracts", "examples", "deviation-flag--accepted-overdue.json");
     private static final Path REGISTRY = Path.of("src", "test", "resources", "registry", "query-test-network.json");
     private static final String NETWORK = "test.example.org/test_network_registry";
     private static final String PROVIDER = "hmis-b.example.org";

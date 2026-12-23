@@ -29,7 +29,7 @@ import tools.jackson.databind.node.ObjectNode;
 class DeviationReportBuilderTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Path EXAMPLES = Path.of("..", "docs", "contracts", "examples");
+    private static final Path EXAMPLES = Path.of("docs", "contracts", "examples");
     private static final String REFERRAL = "3e9b7c1a-5d2f-4a8e-9b6c-1f0e2d3c4b5a";
     private static final String TRANSACTION = "b1f0c2d3-e4a5-4b6c-9d7e-8f9a0b1c2d3e";
     private static final String HASH = "9f2c1d0b7a6e5f4c3b2a19080706050403020100ffeeddccbbaa998877665544";

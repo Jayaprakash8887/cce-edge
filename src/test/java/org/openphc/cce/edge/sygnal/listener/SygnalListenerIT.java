@@ -39,7 +39,7 @@ class SygnalListenerIT extends PostgresIT {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Path ON_FLAG =
-            Path.of("..", "docs", "contracts", "examples", "deviation-on-flag--acknowledged.json");
+            Path.of("docs", "contracts", "examples", "deviation-on-flag--acknowledged.json");
     /** The served facility, as in application-test.yml, and the example's provider. */
     private static final String SEEKER = "hmis-a.example.org";
     private static final String PROVIDER = "hmis-b.example.org";
