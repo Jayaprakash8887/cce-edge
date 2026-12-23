@@ -6,7 +6,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
-import org.openphc.cce.edge.sygnal.outbox.OutboxRow.FailureReason;
+import org.openphc.cce.edge.sygnal.outbox.SygnalOutbox.FailureReason;
 import org.openphc.cce.edge.sygnal.registry.RegistryClient;
 import org.springframework.stereotype.Component;
 
@@ -20,12 +20,27 @@ public class SygnalMetrics {
     static final String OUTBOX_PENDING = "cce.edge.outbox.pending";
     static final String OUTBOX_FAILED = "cce.edge.outbox.failed";
     static final String REGISTRY_LOOKUPS = "cce.edge.registry.lookups";
+    static final String DEVIATIONS_REPORTED = "cce.edge.deviations.reported";
+    static final String DEVIATIONS_ESCALATED = "cce.edge.deviations.escalated";
+    static final String DEVIATIONS_WITHHELD = "cce.edge.deviations.withheld";
+
+    /** Why the notifier sent nothing for an OVERDUE or MISSED row (sygnal-exchange.md section 2.1). */
+    public enum Withheld {
+        /** The step has no deadline in the plan. */
+        NO_DEADLINE,
+        /** The referral has ended: one of its terminal steps is completed. */
+        REFERRAL_ENDED
+    }
 
     private final AtomicLong pending = new AtomicLong();
     private final Map<FailureReason, Counter> failed = new EnumMap<>(FailureReason.class);
     private final Map<RegistryClient.Result, Counter> lookups = new EnumMap<>(RegistryClient.Result.class);
+    private final Map<Withheld, Counter> withheld = new EnumMap<>(Withheld.class);
+    private final Counter escalated;
+    private final MeterRegistry registry;
 
     public SygnalMetrics(MeterRegistry registry) {
+        this.registry = registry;
         Gauge.builder(OUTBOX_PENDING, pending, AtomicLong::get)
                 .description("Flags waiting to be sent, as the outbox sender last counted them")
                 .register(registry);
@@ -37,6 +52,26 @@ public class SygnalMetrics {
             lookups.put(result, Counter.builder(REGISTRY_LOOKUPS).tag("result", result.tag())
                     .description("Receivers looked up in the network's registry").register(registry));
         }
+        for (Withheld reason : Withheld.values()) {
+            withheld.put(reason, Counter.builder(DEVIATIONS_WITHHELD).tag("reason", reason.name())
+                    .description("Breaches the notifier sent nothing for").register(registry));
+        }
+        escalated = Counter.builder(DEVIATIONS_ESCALATED)
+                .description("Deviations sent to Case Management").register(registry);
+    }
+
+    /** A deviation raised and flagged to the counter-party. Its type and severity come from the plan. */
+    public void deviationReported(String type, String severity) {
+        Counter.builder(DEVIATIONS_REPORTED).tag("type", type).tag("severity", severity)
+                .description("Deviations raised and flagged to the counter-party").register(registry).increment();
+    }
+
+    public void deviationEscalated() {
+        escalated.increment();
+    }
+
+    public void deviationWithheld(Withheld reason) {
+        withheld.get(reason).increment();
     }
 
     public void outboxPending(long rows) {

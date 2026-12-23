@@ -17,8 +17,8 @@ import org.springframework.validation.annotation.Validated;
  * The edge's own keys, {@code cce.edge.*} (cce-edge-service.md section 4). Each key is added with the
  * code that reads it.
  *
- * <p>The edge does not start without the participant id, the ONIX caller's address, the network id or
- * the registry's address: binding fails, and the message names the key. application.yml gives each an empty default, so that an unset
+ * <p>The edge does not start without the participant id, the ONIX caller's address, the network id, the
+ * registry's address or Case Management's participant id: binding fails, and the message names the key. application.yml gives each an empty default, so that an unset
  * variable is refused rather than taken as the placeholder's own text.
  *
  * @param participantId the subscriber id of the facility this installation serves, the same for
@@ -29,6 +29,8 @@ import org.springframework.validation.annotation.Validated;
  *                      counter-parties (D-36)
  * @param registry      the DeDi service the network's registry is read from (C-15)
  * @param outbox        the outbox sender (C-15)
+ * @param caseManagement where deviations are escalated (C-14)
+ * @param notifier      the deviation notifier (C-14)
  */
 @ConfigurationProperties(prefix = "cce.edge")
 @Validated
@@ -39,6 +41,8 @@ public record EdgeProperties(
         @DefaultValue @Valid Network network,
         @DefaultValue @Valid Registry registry,
         @DefaultValue @Valid Outbox outbox,
+        @DefaultValue @Valid CaseManagement caseManagement,
+        @DefaultValue @Valid Notifier notifier,
         @DefaultValue @Valid Converter converter) {
 
     /** Calls to the installation's ONIX (C-15). */
@@ -75,6 +79,18 @@ public record EdgeProperties(
             @DefaultValue("20") @Min(1) int maxAttempts,
             /** The longest wait before a retry: a retry waits {@code min(maxBackoff, 2^attempts s)}. */
             @DefaultValue("PT1H") @NotNull @DurationMin(seconds = 1) Duration maxBackoff) {
+    }
+
+    /** Case Management, where a deviation whose step goes MISSED is escalated (D-7, R-28). */
+    public record CaseManagement(
+            /** Its subscriber id in the network's registry. In this work, a dummy participant. */
+            @NotBlank String participantId) {
+    }
+
+    /** The deviation notifier (sygnal-exchange.md section 2). */
+    public record Notifier(
+            /** The wait between two runs of the notifier. */
+            @DefaultValue("PT15S") @NotNull @DurationMin(millis = 1) Duration interval) {
     }
 
     /** The audit converter (docs/beckn-cce-converter.md section 8). */

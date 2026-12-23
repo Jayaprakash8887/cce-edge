@@ -47,6 +47,11 @@ public final class HandoffEvents {
         return referralId;
     }
 
+    /** The referral's Beckn {@code transactionId}, carried by each of its events. */
+    public String transactionId() {
+        return transactionId;
+    }
+
     public OffsetDateTime placedAt() {
         return placedAt;
     }

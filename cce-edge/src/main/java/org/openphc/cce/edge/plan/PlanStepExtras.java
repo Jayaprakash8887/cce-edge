@@ -1,14 +1,14 @@
 package org.openphc.cce.edge.plan;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.openphc.cce.protocol.domain.repository.ProtocolDefinitionRepository;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The edge's extensions of each stored plan's steps (C-5, plan-definition.md section 5).
@@ -17,19 +17,17 @@ import tools.jackson.databind.json.JsonMapper;
  * needed, and all its steps are kept, by protocol definition id and step id. A stored plan never
  * changes: a new version is a new row (plan-definition.md section 7). So nothing is ever refreshed.
  *
- * <p>Read with SQL rather than through a repository: the edge has two {@code ProtocolDefinitionRepository}
- * beans, the matcher's and the protocol service's, and needs only one column.
+ * <p>Read through the protocol service's {@link ProtocolDefinitionRepository}, the service that stores
+ * the plans. The matcher has a repository of the same simple name; each is injected by its own type.
  */
 @Component
 public class PlanStepExtras {
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
-
-    private final JdbcClient jdbc;
+    private final ProtocolDefinitionRepository definitions;
     private final Map<UUID, Map<String, StepExtras>> plans = new ConcurrentHashMap<>();
 
-    public PlanStepExtras(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    public PlanStepExtras(ProtocolDefinitionRepository definitions) {
+        this.definitions = definitions;
     }
 
     /**
@@ -39,25 +37,32 @@ public class PlanStepExtras {
      * @throws IllegalStateException when no plan is stored under that id
      */
     public Optional<StepExtras> of(UUID protocolDefinitionId, String stepId) {
-        return Optional.ofNullable(plans.computeIfAbsent(protocolDefinitionId, this::read).get(stepId));
+        return Optional.ofNullable(steps(protocolDefinitionId).get(stepId));
+    }
+
+    /**
+     * The extras of every step of the plan, by step id, in the plan's order.
+     *
+     * @throws IllegalStateException when no plan is stored under that id
+     */
+    public Map<String, StepExtras> steps(UUID protocolDefinitionId) {
+        return plans.computeIfAbsent(protocolDefinitionId, this::read);
     }
 
     private Map<String, StepExtras> read(UUID protocolDefinitionId) {
-        String definition = jdbc.sql("SELECT definition::text FROM protocol_definition WHERE id = ?")
-                .param(protocolDefinitionId)
-                .query(String.class)
-                .optional()
-                .orElseThrow(() -> new IllegalStateException("No protocol_definition " + protocolDefinitionId));
-        return steps(JSON.readTree(definition));
+        JsonNode definition = definitions.findById(protocolDefinitionId)
+                .orElseThrow(() -> new IllegalStateException("No protocol_definition " + protocolDefinitionId))
+                .getDefinition();
+        return steps(definition);
     }
 
-    /** Each top-level action is a step: a plan has no nested actions (P-2). */
-    static Map<String, StepExtras> steps(JsonNode plan) {
+    /** Each top-level action is a step: a plan has no nested actions (P-2). Kept in the plan's order. */
+    public static Map<String, StepExtras> steps(JsonNode plan) {
         Map<String, StepExtras> steps = new LinkedHashMap<>();
         for (JsonNode action : plan.path("action")) {
             steps.put(action.path("id").asString(), extras(action));
         }
-        return Map.copyOf(steps);
+        return Collections.unmodifiableMap(steps);
     }
 
     private static StepExtras extras(JsonNode action) {

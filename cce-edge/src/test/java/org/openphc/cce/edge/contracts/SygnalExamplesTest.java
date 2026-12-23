@@ -7,10 +7,10 @@ import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
 import java.io.IOException;
 import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,7 +25,7 @@ import tools.jackson.databind.node.ObjectNode;
  * Schema 2020-12): each is a valid request of its action, and the {@code on_flag} example answers the
  * flag example (sygnal-exchange.md section 3.2).
  */
-class SygnalExamplesTest {
+public class SygnalExamplesTest {
 
     private static final Path CONTRACTS = Path.of("..", "docs", "contracts");
     private static final Path SYGNAL_API = CONTRACTS.resolve("sygnal").resolve("sygnal-coordination-apis.yaml");
@@ -35,12 +35,17 @@ class SygnalExamplesTest {
 
     private static JsonNode api;
 
-    @BeforeAll
-    static void readApi() throws IOException {
-        try (Reader in = Files.newBufferedReader(SYGNAL_API)) {
-            Map<String, Object> document = new Yaml().load(in);
-            api = JSON.valueToTree(document);
+    /** The pinned Sygnal API document, read once. */
+    private static synchronized JsonNode api() {
+        if (api == null) {
+            try (Reader in = Files.newBufferedReader(SYGNAL_API)) {
+                Map<String, Object> document = new Yaml().load(in);
+                api = JSON.valueToTree(document);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
         }
+        return api;
     }
 
     @ParameterizedTest
@@ -74,13 +79,16 @@ class SygnalExamplesTest {
         assertThat(answer.path("receiverId")).isEqualTo(flag.path("senderId"));
     }
 
-    /** The JSON request body schema of an action, with the API's components for its references. */
-    private static Schema requestSchema(String action) {
-        JsonNode schema = api.path("paths").path("/" + action).path("post").path("requestBody")
+    /**
+     * The JSON request body schema of an action, with the API's components for its references. Also
+     * used by the edge's tests of the flags it builds.
+     */
+    public static Schema requestSchema(String action) {
+        JsonNode schema = api().path("paths").path("/" + action).path("post").path("requestBody")
                 .path("content").path("application/json").path("schema");
         assertThat(schema.isObject()).as("request schema of " + action).isTrue();
         ObjectNode document = ((ObjectNode) schema).deepCopy();
-        document.set("components", api.get("components"));
+        document.set("components", api().get("components"));
         return SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12).getSchema(document);
     }
 
