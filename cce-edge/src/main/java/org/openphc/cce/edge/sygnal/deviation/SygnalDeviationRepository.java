@@ -19,6 +19,9 @@ public interface SygnalDeviationRepository extends JpaRepository<SygnalDeviation
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<SygnalDeviation> findByStepInstanceId(UUID stepInstanceId);
 
+    /** A deviation this participant raised, for an {@code on_flag} that names it (C-16). */
+    Optional<SygnalDeviation> findByIdAndParticipantId(UUID id, String participantId);
+
     /** The ids of the deviations with this status, oldest first. */
     @Query("SELECT d.id FROM SygnalDeviation d WHERE d.reporterStatus = :status ORDER BY d.createdAt, d.id")
     List<UUID> findIdsByReporterStatus(@Param("status") ReporterStatus status);

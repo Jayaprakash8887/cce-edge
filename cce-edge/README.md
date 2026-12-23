@@ -56,12 +56,14 @@ The edge needs PostgreSQL and nothing else: no Kafka broker. It builds its schem
 ```
 ./gradlew bootJar
 docker build -t cce-edge .
-docker run -p 8090:8090 -p 4317:4317 -e DB_HOST=<host> -e DB_PASSWORD=<password> -e CCE_EDGE_PARTICIPANT_ID=<subscriber id> -e CCE_EDGE_ONIX_CALLER_URL=<ONIX Sygnal caller> -e CCE_EDGE_NETWORK_ID=<namespace>/<registry> -e CCE_EDGE_REGISTRY_URL=<DeDi service> -e CCE_EDGE_CASE_MANAGEMENT_PARTICIPANT_ID=<subscriber id> cce-edge
+docker run -p 8090:8090 -p 4317:4317 -p 8081:8081 -e DB_HOST=<host> -e DB_PASSWORD=<password> -e CCE_EDGE_PARTICIPANT_ID=<subscriber id> -e CCE_EDGE_ONIX_CALLER_URL=<ONIX Sygnal caller> -e CCE_EDGE_NETWORK_ID=<namespace>/<registry> -e CCE_EDGE_REGISTRY_URL=<DeDi service> -e CCE_EDGE_CASE_MANAGEMENT_PARTICIPANT_ID=<subscriber id> cce-edge
 ```
 
 `DB_PORT`, `DB_NAME` and `DB_USERNAME` default to `5432`, `ccedb` and `cce_user`. The other keys are in `src/main/resources/application.yml`. `GET /actuator/health` answers once the application has started.
 
 Events come in from the installation's ONIX: its audit records, over OTLP gRPC on port 4317 (`CCE_EDGE_CONVERTER_OTLP_PORT`). The audit converter in the edge keeps the referral hand-offs of the served facility and hands each to the matcher in the same process ([docs/beckn-cce-converter.md](../docs/beckn-cce-converter.md)). The port has no TLS and no authentication, so only the installation's ONIX must be able to reach it. An export is answered once the matcher has taken its events. If the database stays unavailable, the export is answered `UNAVAILABLE` and ONIX sends it again. ONIX's export settings are in section 7 of that document.
+
+Answers to the edge's Sygnal flags come in from the installation's ONIX too: each `sygnal/deviation/on_flag` on port 8081 (`CCE_EDGE_SYGNAL_PORT`), whatever the path. The edge records the counter-party's `respondentStatus` on the deviation it raised ([docs/sygnal-exchange.md](../docs/sygnal-exchange.md) section 3). That port serves nothing else, and the listener is served on no other port. It checks no signatures (L-11), so only the installation's ONIX must be able to reach it.
 
 ## Moving the pin
 

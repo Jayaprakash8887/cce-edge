@@ -16,6 +16,9 @@ cce:
     # As the sender: tests run the notifier themselves.
     notifier:
       interval: P1D
+    # A free port, as the converter's.
+    sygnal:
+      port: 0
     converter:
       # A free port, so a test run never clashes with an ONIX or another edge on 4317.
       otlpPort: 0
