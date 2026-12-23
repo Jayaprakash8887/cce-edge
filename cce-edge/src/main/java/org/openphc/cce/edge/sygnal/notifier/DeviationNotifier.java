@@ -15,8 +15,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The deviation notifier (C-14, sygnal-exchange.md section 2). Every {@code cce.edge.notifier.interval}
- * it runs pass 1, the new {@code deviation} rows ({@link NewRowHandler}), and then pass 2, the closing
- * of open deviations ({@link ClosingPass}). Each row is handled in its own transaction.
+ * it runs pass 1, the new {@code deviation} rows ({@link NewDeviationRowHandler}), and then pass 2, the
+ * closing of open deviations ({@link ClosingPass}). Each row is handled in its own transaction.
  */
 @Component
 public class DeviationNotifier implements SchedulingConfigurer {
@@ -30,13 +30,13 @@ public class DeviationNotifier implements SchedulingConfigurer {
     public record Run(int newRows, int closed) {
     }
 
-    private final NewRowHandler newRows;
+    private final NewDeviationRowHandler newRows;
     private final ClosingPass closing;
     private final SygnalDeviationRepository deviations;
     private final TransactionTemplate transaction;
     private final EdgeProperties.Notifier settings;
 
-    public DeviationNotifier(NewRowHandler newRows, ClosingPass closing,
+    public DeviationNotifier(NewDeviationRowHandler newRows, ClosingPass closing,
                              SygnalDeviationRepository deviations,
                              PlatformTransactionManager transactions, EdgeProperties props) {
         this.newRows = newRows;
@@ -81,7 +81,7 @@ public class DeviationNotifier implements SchedulingConfigurer {
     private boolean handleNext() {
         try {
             return Boolean.TRUE.equals(transaction.execute(s -> newRows.handleNext()));
-        } catch (NewRowHandler.RowFailed e) {
+        } catch (NewDeviationRowHandler.RowFailed e) {
             log.error("{}; marked reported, nothing sent: {}", e.getMessage(),
                     ExceptionMessages.rootMessage(e.getCause()), e.getCause());
             transaction.executeWithoutResult(s -> newRows.markReported(e.rowId));

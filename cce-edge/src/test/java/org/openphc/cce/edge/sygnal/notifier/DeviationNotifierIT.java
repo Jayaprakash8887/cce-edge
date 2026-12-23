@@ -92,7 +92,8 @@ class DeviationNotifierIT extends TrackingIT {
             assertThat(flag.path("message")).isEqualTo(deviation.report());
             assertThat(flag.path("message").path("id").asString()).isEqualTo(deviation.id().toString());
             assertThat(flag.path("message").path("transitionRef").asString()).isEqualTo(r.id());
-            assertThat(Instant.parse(flag.path("message").path("reportedAt").asString())).isEqualTo(detectedAt(r, "OVERDUE"));
+            assertThat(Instant.parse(flag.path("message").path("reportedAt").asString()))
+                    .isEqualTo(detectedAt(r, "OVERDUE"));
             // With the address the sender sets, a valid Sygnal v0.9 flag.
             ObjectNode addressed = (ObjectNode) flag.deepCopy();
             ((ObjectNode) addressed.path("context")).put("receiverUri", "https://b.example.org/sygnal/receiver");
@@ -268,7 +269,8 @@ class DeviationNotifierIT extends TrackingIT {
 
     /** N-5: two edges on one database. Each breach raises one deviation and queues one flag. */
     @Test
-    void twoNotifiersOnOneDatabaseRaiseEachDeviationOnce(@Autowired NewRowHandler newRows, @Autowired ClosingPass closing,
+    void twoNotifiersOnOneDatabaseRaiseEachDeviationOnce(@Autowired NewDeviationRowHandler newRows,
+                                                         @Autowired ClosingPass closing,
                                                          @Autowired PlatformTransactionManager transactions,
                                                          @Autowired EdgeProperties props) throws Exception {
         List<HandoffEvents> referrals = new ArrayList<>();

@@ -29,9 +29,9 @@ import tools.jackson.databind.node.ObjectNode;
  * it together (R-24).
  */
 @Component
-public class NewRowHandler {
+public class NewDeviationRowHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(NewRowHandler.class);
+    private static final Logger log = LoggerFactory.getLogger(NewDeviationRowHandler.class);
 
     /** A {@code deviation} row the SLA evaluator or the matcher wrote. */
     record DeviationRow(UUID id, UUID stepInstanceId, String type, OffsetDateTime detectedAt) {
@@ -60,7 +60,7 @@ public class NewRowHandler {
     private final SygnalMetrics metrics;
     private final String caseManagement;
 
-    public NewRowHandler(JdbcClient jdbc, ReferralReader referrals, DeviationReportBuilder reports,
+    public NewDeviationRowHandler(JdbcClient jdbc, ReferralReader referrals, DeviationReportBuilder reports,
                          FlagMessageFactory flags, SygnalDeviationRepository deviations, OutboxRepository outbox,
                          SygnalMetrics metrics, EdgeProperties props) {
         this.jdbc = jdbc;
