@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 class CloudEventBuilderTest {
 
     static final Path EXAMPLE =
-            Path.of("..", "docs", "contracts", "examples", "handoff-cloudevent--on_status-accepted.json");
+            Path.of("docs", "contracts", "examples", "handoff-cloudevent--on_status-accepted.json");
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final List<String> actions = List.of("confirm", "on_confirm", "on_status", "on_update", "cancel");

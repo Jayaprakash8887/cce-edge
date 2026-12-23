@@ -1,16 +1,16 @@
-[submodule "cce-edge/libs/cce-common-util"]
-	path = cce-edge/libs/cce-common-util
+[submodule "libs/cce-common-util"]
+	path = libs/cce-common-util
 	url = https://github.com/openphc/cce-common-util.git
 	branch = release-2.1.0
-[submodule "cce-edge/libs/cce-matcher-service"]
-	path = cce-edge/libs/cce-matcher-service
+[submodule "libs/cce-matcher-service"]
+	path = libs/cce-matcher-service
 	url = https://github.com/openphc/cce-matcher-service.git
 	branch = release-2.1.0
-[submodule "cce-edge/libs/cce-step-sla-service"]
-	path = cce-edge/libs/cce-step-sla-service
+[submodule "libs/cce-step-sla-service"]
+	path = libs/cce-step-sla-service
 	url = https://github.com/openphc/cce-step-sla-service.git
 	branch = release-2.1.0
-[submodule "cce-edge/libs/cce-protocol-service"]
-	path = cce-edge/libs/cce-protocol-service
+[submodule "libs/cce-protocol-service"]
+	path = libs/cce-protocol-service
 	url = https://github.com/openphc/cce-protocol-service.git
 	branch = release-2.1.0

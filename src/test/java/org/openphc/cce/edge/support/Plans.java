@@ -25,7 +25,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public final class Plans {
 
-    public static final Path DIR = Path.of("../docs/contracts/examples/plans");
+    public static final Path DIR = Path.of("docs/contracts/examples/plans");
     public static final List<String> EXAMPLES = List.of(
             "referral-routine", "referral-urgent", "referral-emergency", "referral-routine-demo");
 

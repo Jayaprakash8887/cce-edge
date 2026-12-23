@@ -19,7 +19,7 @@ import tools.jackson.databind.node.ObjectNode;
 /** The checks of cce-edge-service.md section 7, each named by its field, on the contract example. */
 class CloudEventValidatorTest {
 
-    private static final Path EXAMPLE = Path.of("../docs/contracts/examples/handoff-cloudevent--on_status-accepted.json");
+    private static final Path EXAMPLE = Path.of("docs/contracts/examples/handoff-cloudevent--on_status-accepted.json");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final CloudEventValidator validator = new CloudEventValidator();

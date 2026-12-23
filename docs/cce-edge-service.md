@@ -12,7 +12,7 @@ The edge offers no read or operations API (D-25).
 ## 2. Repository and build
 
 ```
-cce-edge/
+cce-edge/                    the repository
   settings.gradle            includeBuild of the four repositories under libs/
   build.gradle               depends on the three services and cce-common-util
   libs/                      git submodules, pinned at release-2.1.0
@@ -26,6 +26,7 @@ cce-edge/
     application.yml          (C-3)
     db/edge/                 the matcher's V1 to V8 with the protocol tables (C-4), then V9__edge.sql
   Dockerfile                 one image, the converter included
+  docs/                      this specification, and the contracts the tests check
 ```
 
 | Choice | Reason |

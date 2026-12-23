@@ -33,7 +33,7 @@ class HandoffEventBuilderTest {
 
     static final String A = "trial-a.example.org";
     static final String B = "trial-b.example.org";
-    static final Path SCHEMA = Path.of("..", "docs", "contracts", "schemas", "handoff-event.schema.json");
+    static final Path SCHEMA = Path.of("docs", "contracts", "schemas", "handoff-event.schema.json");
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final List<String> actions = List.of("confirm", "on_confirm", "on_status", "on_update", "cancel");

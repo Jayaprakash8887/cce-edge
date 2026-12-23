@@ -27,7 +27,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public class SygnalExamplesTest {
 
-    private static final Path CONTRACTS = Path.of("..", "docs", "contracts");
+    private static final Path CONTRACTS = Path.of("docs", "contracts");
     private static final Path SYGNAL_API = CONTRACTS.resolve("sygnal").resolve("sygnal-coordination-apis.yaml");
     private static final String FLAG = "deviation-flag--accepted-overdue.json";
     private static final String ON_FLAG = "deviation-on-flag--acknowledged.json";
