@@ -1,12 +1,15 @@
 package org.openphc.cce.edge.sygnal.outbox;
 
 import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.openphc.cce.edge.config.EdgeProperties;
 import org.openphc.cce.edge.onix.OnixClient;
 import org.openphc.cce.edge.onix.OnixResult;
 import org.openphc.cce.edge.sygnal.SygnalMetrics;
 import org.openphc.cce.edge.sygnal.outbox.OutboxRow.FailureReason;
+import org.openphc.cce.edge.sygnal.outbox.OutboxRow.Status;
 import org.openphc.cce.edge.sygnal.registry.RegistryClient;
 import org.openphc.cce.edge.util.ExceptionMessages;
 import org.slf4j.Logger;
@@ -113,7 +116,7 @@ public class OutboxSender implements SchedulingConfigurer {
     }
 
     private void handle(OutboxRow row) {
-        JsonNode payload = row.payload().deepCopy();
+        JsonNode payload = row.getPayload().deepCopy();
         Outcome outcome;
         try {
             outcome = send(row, payload);
@@ -122,11 +125,11 @@ public class OutboxSender implements SchedulingConfigurer {
             // than being claimed first at every run.
             outcome = Outcome.retry(null, "cannot send: " + ExceptionMessages.rootMessage(e));
         }
-        apply(row, payload, row.attempts() + 1, outcome);
+        apply(row, payload, row.getAttempts() + 1, outcome);
     }
 
     private Outcome send(OutboxRow row, JsonNode payload) {
-        RegistryClient.Lookup lookup = registry.find(row.receiverId());
+        RegistryClient.Lookup lookup = registry.find(row.getReceiverId());
         switch (lookup.result()) {
             case NOT_REGISTERED -> {
                 return Outcome.failed(FailureReason.NOT_REGISTERED, null, lookup.detail());
@@ -150,19 +153,24 @@ public class OutboxSender implements SchedulingConfigurer {
         return Outcome.retry(status, result.reason());
     }
 
+    /** Sets the outcome on the claimed row; Hibernate writes the changed columns at commit. */
     private void apply(OutboxRow row, JsonNode payload, int attempts, Outcome outcome) {
+        row.setPayload(payload);
+        row.setAttempts(attempts);
+        row.setLastStatusCode(outcome.statusCode());
         switch (outcome.kind()) {
             case SENT -> {
-                outbox.sent(row.id(), payload, attempts, outcome.statusCode());
+                row.setStatus(Status.SENT);
+                row.setSentAt(OffsetDateTime.now(ZoneOffset.UTC));
                 log.info("Flag sent: {}", describe(row, payload, attempts));
             }
-            case FAILED -> fail(row, payload, attempts, outcome.statusCode(), outcome.reason(), outcome.detail());
+            case FAILED -> fail(row, payload, attempts, outcome.reason(), outcome.detail());
             case RETRY -> {
                 if (attempts >= settings.maxAttempts()) {
-                    fail(row, payload, attempts, outcome.statusCode(), FailureReason.GAVE_UP, outcome.detail());
+                    fail(row, payload, attempts, FailureReason.GAVE_UP, outcome.detail());
                 } else {
                     Duration wait = backoff(attempts, settings.maxBackoff());
-                    outbox.retryLater(row.id(), payload, attempts, outcome.statusCode(), wait);
+                    row.setNextAttemptAt(OffsetDateTime.now(ZoneOffset.UTC).plus(wait));
                     log.warn("Flag not sent, retry in {}: {}; {}", wait, outcome.detail(),
                             describe(row, payload, attempts));
                 }
@@ -170,9 +178,9 @@ public class OutboxSender implements SchedulingConfigurer {
         }
     }
 
-    private void fail(OutboxRow row, JsonNode payload, int attempts, Integer statusCode, FailureReason reason,
-                      String detail) {
-        outbox.failed(row.id(), payload, attempts, statusCode, reason);
+    private void fail(OutboxRow row, JsonNode payload, int attempts, FailureReason reason, String detail) {
+        row.setStatus(Status.FAILED);
+        row.setFailureReason(reason);
         metrics.outboxFailed(reason);
         log.warn("Flag failed, {}: {}; {}", reason, detail, describe(row, payload, attempts));
     }
@@ -188,8 +196,8 @@ public class OutboxSender implements SchedulingConfigurer {
 
     private static String describe(OutboxRow row, JsonNode payload, int attempts) {
         JsonNode message = payload.path("message");
-        return "deviation " + row.deviationId() + ", referral " + message.path("transitionRef").asString("?")
-                + ", " + message.path("reporterStatus").asString("?") + " to " + row.receiverId()
+        return "deviation " + row.getDeviationId() + ", referral " + message.path("transitionRef").asString("?")
+                + ", " + message.path("reporterStatus").asString("?") + " to " + row.getReceiverId()
                 + ", messageId " + payload.path("context").path("messageId").asString("?")
                 + ", attempt " + attempts;
     }

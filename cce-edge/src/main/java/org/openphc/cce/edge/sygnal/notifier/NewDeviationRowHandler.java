@@ -1,6 +1,7 @@
 package org.openphc.cce.edge.sygnal.notifier;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.openphc.cce.edge.config.EdgeProperties;
@@ -8,6 +9,7 @@ import org.openphc.cce.edge.plan.StepExtras;
 import org.openphc.cce.edge.sygnal.SygnalMetrics;
 import org.openphc.cce.edge.sygnal.SygnalMetrics.Withheld;
 import org.openphc.cce.edge.sygnal.deviation.SygnalDeviation;
+import org.openphc.cce.edge.sygnal.deviation.SygnalDeviation.ReporterStatus;
 import org.openphc.cce.edge.sygnal.deviation.SygnalDeviationRepository;
 import org.openphc.cce.edge.sygnal.outbox.OutboxRepository;
 import org.openphc.cce.edge.sygnal.report.DeviationReportBuilder;
@@ -142,7 +144,7 @@ public class NewDeviationRowHandler {
 
     /** OVERDUE: a new Sygnal deviation, flagged to the counter-party. */
     private void raise(DeviationRow row, BreachedStep step, StepExtras extras) {
-        if (deviations.lockByStep(step.stepInstanceId()).isPresent()) {
+        if (deviations.findByStepInstanceId(step.stepInstanceId()).isPresent()) {
             return;
         }
         Optional<Facts> found = reports.facts(step, extras);
@@ -154,10 +156,20 @@ public class NewDeviationRowHandler {
         }
         Facts facts = found.get();
         UUID id = UUID.randomUUID();
-        ObjectNode report = reports.report(id, facts, SygnalDeviation.OPEN, row.detectedAt().toInstant());
-        deviations.insert(new SygnalDeviation(id, facts.participantId(), facts.counterpartyId(), facts.referralId(),
-                step.stepInstanceId(), facts.deviationType(), facts.severity(), facts.expectedState(),
-                facts.observedState(), SygnalDeviation.OPEN, null, null, null, report, null, null));
+        ObjectNode report = reports.report(id, facts, ReporterStatus.OPEN.name(), row.detectedAt().toInstant());
+        deviations.save(SygnalDeviation.builder()
+                .id(id)
+                .participantId(facts.participantId())
+                .counterpartyId(facts.counterpartyId())
+                .referralId(facts.referralId())
+                .stepInstanceId(step.stepInstanceId())
+                .deviationType(facts.deviationType())
+                .severity(facts.severity())
+                .expectedState(facts.expectedState())
+                .observedState(facts.observedState())
+                .reporterStatus(ReporterStatus.OPEN)
+                .report(report)
+                .build());
         outbox.queue(id, facts.participantId(), facts.counterpartyId(),
                 flags.flag(report, facts.participantId(), facts.counterpartyId(), facts.transactionId()));
         metrics.deviationReported(facts.deviationType(), facts.severity());
@@ -167,19 +179,19 @@ public class NewDeviationRowHandler {
 
     /** MISSED: the same report to Case Management, if the deviation is still open (R-28). */
     private void escalate(BreachedStep step) {
-        Optional<SygnalDeviation> open = deviations.lockByStep(step.stepInstanceId())
-                .filter(d -> SygnalDeviation.OPEN.equals(d.reporterStatus()));
+        Optional<SygnalDeviation> open = deviations.findByStepInstanceId(step.stepInstanceId())
+                .filter(d -> d.getReporterStatus() == ReporterStatus.OPEN);
         if (open.isEmpty()) {
             // Already closed, or none was raised.
             return;
         }
         SygnalDeviation deviation = open.get();
         String transactionId = reports.transactionId(step).orElse(null);
-        deviations.escalated(deviation.id());
-        outbox.queue(deviation.id(), deviation.participantId(), caseManagement,
-                flags.flag(deviation.report(), deviation.participantId(), caseManagement, transactionId));
+        deviation.setEscalatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+        outbox.queue(deviation.getId(), deviation.getParticipantId(), caseManagement,
+                flags.flag(deviation.getReport(), deviation.getParticipantId(), caseManagement, transactionId));
         metrics.deviationEscalated();
-        log.info("Deviation {} escalated to {}: referral {}, step {}", deviation.id(), caseManagement,
+        log.info("Deviation {} escalated to {}: referral {}, step {}", deviation.getId(), caseManagement,
                 step.referralId(), step.actionId());
     }
 }

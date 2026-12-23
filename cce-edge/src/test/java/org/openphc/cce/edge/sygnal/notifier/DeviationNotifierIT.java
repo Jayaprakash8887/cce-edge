@@ -68,14 +68,14 @@ class DeviationNotifierIT extends TrackingIT {
         notifier.notifyDue();
 
         SygnalDeviation deviation = only(r);
-        assertThat(deviation.participantId()).isEqualTo(SEEKER);
-        assertThat(deviation.counterpartyId()).isEqualTo(PROVIDER);
-        assertThat(deviation.deviationType()).isEqualTo("SLA_BREACH");
-        assertThat(deviation.severity()).isEqualTo("MEDIUM");
-        assertThat(deviation.expectedState()).isEqualTo("ACCEPTED");
-        assertThat(deviation.observedState()).isEqualTo("PLACED");
-        assertThat(deviation.reporterStatus()).isEqualTo("OPEN");
-        assertThat(deviation.escalatedAt()).isNull();
+        assertThat(deviation.getParticipantId()).isEqualTo(SEEKER);
+        assertThat(deviation.getCounterpartyId()).isEqualTo(PROVIDER);
+        assertThat(deviation.getDeviationType()).isEqualTo("SLA_BREACH");
+        assertThat(deviation.getSeverity()).isEqualTo("MEDIUM");
+        assertThat(deviation.getExpectedState()).isEqualTo("ACCEPTED");
+        assertThat(deviation.getObservedState()).isEqualTo("PLACED");
+        assertThat(deviation.getReporterStatus()).isEqualTo(SygnalDeviation.ReporterStatus.OPEN);
+        assertThat(deviation.getEscalatedAt()).isNull();
         assertThat(unreported(r)).isZero();
         assertThat(reported("SLA_BREACH", "MEDIUM")).isEqualTo(reported + 1);
 
@@ -89,8 +89,8 @@ class DeviationNotifierIT extends TrackingIT {
             assertThat(context.path("receiverId").asString()).isEqualTo(PROVIDER);
             assertThat(context.path("transactionId").asString()).isEqualTo(r.transactionId());
             assertThat(context.has("receiverUri")).isFalse();
-            assertThat(flag.path("message")).isEqualTo(deviation.report());
-            assertThat(flag.path("message").path("id").asString()).isEqualTo(deviation.id().toString());
+            assertThat(flag.path("message")).isEqualTo(deviation.getReport());
+            assertThat(flag.path("message").path("id").asString()).isEqualTo(deviation.getId().toString());
             assertThat(flag.path("message").path("transitionRef").asString()).isEqualTo(r.id());
             assertThat(Instant.parse(flag.path("message").path("reportedAt").asString()))
                     .isEqualTo(detectedAt(r, "OVERDUE"));
@@ -111,10 +111,10 @@ class DeviationNotifierIT extends TrackingIT {
         notifier.notifyDue();
 
         SygnalDeviation deviation = only(r);
-        assertThat(deviation.deviationType()).isEqualTo("NOT_RECEIVED");
-        assertThat(deviation.expectedState()).isNull();
-        assertThat(deviation.report().has("expectedState")).isFalse();
-        assertThat(deviation.report().path("observedState").path("code").asString()).isEqualTo("PLACED");
+        assertThat(deviation.getDeviationType()).isEqualTo("NOT_RECEIVED");
+        assertThat(deviation.getExpectedState()).isNull();
+        assertThat(deviation.getReport().has("expectedState")).isFalse();
+        assertThat(deviation.getReport().path("observedState").path("code").asString()).isEqualTo("PLACED");
     }
 
     /** AT-3: the late acceptance closes the deviation, and the closing goes to the provider (R-20). */
@@ -130,8 +130,8 @@ class DeviationNotifierIT extends TrackingIT {
 
         assertThat(run.closed()).isPositive();
         SygnalDeviation deviation = only(r);
-        assertThat(deviation.reporterStatus()).isEqualTo("CLOSED");
-        assertThat(deviation.report().path("reporterStatus").asString()).isEqualTo("CLOSED");
+        assertThat(deviation.getReporterStatus()).isEqualTo(SygnalDeviation.ReporterStatus.CLOSED);
+        assertThat(deviation.getReport().path("reporterStatus").asString()).isEqualTo("CLOSED");
         List<Queued> queued = queued(deviation);
         assertThat(queued).extracting(Queued::receiver, Queued::reporterStatus)
                 .containsExactly(tuple(PROVIDER, "OPEN"), tuple(PROVIDER, "CLOSED"));
@@ -159,7 +159,7 @@ class DeviationNotifierIT extends TrackingIT {
         notifier.notifyDue();
 
         SygnalDeviation deviation = only(r);
-        assertThat(deviation.reporterStatus()).isEqualTo("CLOSED");
+        assertThat(deviation.getReporterStatus()).isEqualTo(SygnalDeviation.ReporterStatus.CLOSED);
         assertThat(queued(deviation)).extracting(Queued::reporterStatus).containsExactly("OPEN", "CLOSED");
     }
 
@@ -213,7 +213,7 @@ class DeviationNotifierIT extends TrackingIT {
         notifier.notifyDue();
 
         SygnalDeviation accepted = raised(r, "accepted");
-        assertThat(accepted.escalatedAt()).isNotNull();
+        assertThat(accepted.getEscalatedAt()).isNotNull();
         List<Queued> queued = queued(accepted);
         assertThat(queued).extracting(Queued::receiver).containsExactly(PROVIDER, CENTRE);
         assertThat(queued.get(1).flag().path("message")).isEqualTo(queued.get(0).flag().path("message"));
@@ -221,7 +221,7 @@ class DeviationNotifierIT extends TrackingIT {
         assertThat(queued.get(1).flag().path("context").path("transactionId").asString()).isEqualTo(r.transactionId());
         assertThat(meters.get("cce.edge.deviations.escalated").counter().count()).isEqualTo(escalated + 1);
         // attended and completed are overdue too, but not yet missed.
-        assertThat(raised(r)).extracting(SygnalDeviation::escalatedAt).filteredOn(at -> at != null).hasSize(1);
+        assertThat(raised(r)).extracting(SygnalDeviation::getEscalatedAt).filteredOn(at -> at != null).hasSize(1);
     }
 
     /**
@@ -236,12 +236,13 @@ class DeviationNotifierIT extends TrackingIT {
         notifier.notifyDue();
         SygnalDeviation accepted = raised(r, "accepted");
         jdbc.update("UPDATE sygnal_outbox SET status = 'FAILED', failure_reason = 'NOT_REGISTERED'"
-                + " WHERE sygnal_deviation_id = ? AND receiver_id = ?", accepted.id(), PROVIDER);
+                + " WHERE sygnal_deviation_id = ? AND receiver_id = ?", accepted.getId(), PROVIDER);
 
         deliver(r.answer("on_status").state("BOOKING_CONFIRMED").at(A_DAY_AND_MORE - 1));
         notifier.notifyDue();
 
-        assertThat(deviations.find(accepted.id()).orElseThrow().reporterStatus()).isEqualTo("CLOSED");
+        assertThat(deviations.findById(accepted.getId()).orElseThrow().getReporterStatus())
+                .isEqualTo(SygnalDeviation.ReporterStatus.CLOSED);
         assertThat(queued(accepted)).extracting(Queued::receiver, Queued::reporterStatus).containsExactly(
                 tuple(PROVIDER, "OPEN"), tuple(CENTRE, "OPEN"), tuple(CENTRE, "CLOSED"));
     }
@@ -256,13 +257,13 @@ class DeviationNotifierIT extends TrackingIT {
         deliver(r.answer("on_status").state("BOOKING_CONFIRMED").at(6));
         notifier.notifyDue();
         SygnalDeviation accepted = raised(r, "accepted");
-        UUID step = accepted.stepInstanceId();
+        UUID step = accepted.getStepInstanceId();
         jdbc.update("INSERT INTO deviation (id, step_instance_id, deviation_type) VALUES (?, ?, 'MISSED')",
                 UUID.randomUUID(), step);
 
         notifier.notifyDue();
 
-        assertThat(deviations.find(accepted.id()).orElseThrow().escalatedAt()).isNull();
+        assertThat(deviations.findById(accepted.getId()).orElseThrow().getEscalatedAt()).isNull();
         assertThat(queued(accepted)).extracting(Queued::receiver).containsOnly(PROVIDER);
         assertThat(unreported(r)).isZero();
     }
@@ -314,7 +315,7 @@ class DeviationNotifierIT extends TrackingIT {
     private List<SygnalDeviation> raised(HandoffEvents referral) {
         return jdbc.queryForList("SELECT id FROM sygnal_deviation WHERE referral_id = ? ORDER BY created_at",
                         UUID.class, referral.id()).stream()
-                .map(id -> deviations.find(id).orElseThrow())
+                .map(id -> deviations.findById(id).orElseThrow())
                 .toList();
     }
 
@@ -323,7 +324,7 @@ class DeviationNotifierIT extends TrackingIT {
         UUID id = jdbc.queryForObject("""
                         SELECT d.id FROM sygnal_deviation d JOIN step_instance s ON s.id = d.step_instance_id
                          WHERE d.referral_id = ? AND s.action_id = ?""", UUID.class, referral.id(), step);
-        return deviations.find(id).orElseThrow();
+        return deviations.findById(id).orElseThrow();
     }
 
     private SygnalDeviation only(HandoffEvents referral) {
@@ -342,7 +343,7 @@ class DeviationNotifierIT extends TrackingIT {
                     return new Queued(row.getString(1), flag.path("message").path("reporterStatus").asString(),
                             row.getString(2), flag);
                 },
-                deviation.id());
+                deviation.getId());
     }
 
     /** The referral's deviation rows the notifier has not handled. */

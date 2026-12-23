@@ -4,6 +4,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.openphc.cce.edge.config.EdgeProperties;
 import org.openphc.cce.edge.sygnal.deviation.SygnalDeviation;
+import org.openphc.cce.edge.sygnal.deviation.SygnalDeviation.ReporterStatus;
 import org.openphc.cce.edge.sygnal.deviation.SygnalDeviationRepository;
 import org.openphc.cce.edge.sygnal.outbox.OutboxRepository;
 import org.openphc.cce.edge.sygnal.report.DeviationReportBuilder;
@@ -18,7 +19,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Pass 2 of the deviation notifier (sygnal-exchange.md section 2.2): closes an open deviation whose step
  * is now completed, or whose referral has ended, and queues the report again with the same {@code id}
- * and {@code reporterStatus} {@code CLOSED} (D-12, R-16, R-20). The caller gives the transaction.
+ * and {@code reporterStatus} {@code CLOSED} (D-12, R-16, R-20). The caller gives the transaction; Hibernate
+ * writes the deviation's changed columns at commit.
  */
 @Component
 public class ClosingPass {
@@ -52,27 +54,30 @@ public class ClosingPass {
             return false;
         }
         SygnalDeviation deviation = open.get();
-        BreachedStep step = referrals.step(deviation.stepInstanceId())
-                .orElseThrow(() -> new IllegalStateException("No step_instance " + deviation.stepInstanceId()));
+        BreachedStep step = referrals.step(deviation.getStepInstanceId())
+                .orElseThrow(() -> new IllegalStateException("No step_instance " + deviation.getStepInstanceId()));
         boolean completed = step.isCompleted();
         if (!completed && !referrals.hasEnded(step)) {
             return false;
         }
-        ObjectNode report = (ObjectNode) deviation.report().deepCopy();
-        report.put("reporterStatus", SygnalDeviation.CLOSED);
-        deviations.closed(deviation.id(), report);
+        ObjectNode report = (ObjectNode) deviation.getReport().deepCopy();
+        report.put("reporterStatus", ReporterStatus.CLOSED.name());
+        deviation.setReporterStatus(ReporterStatus.CLOSED);
+        deviation.setReport(report);
 
         String transactionId = reports.transactionId(step).orElse(null);
+        String participant = deviation.getParticipantId();
+        String counterparty = deviation.getCounterpartyId();
         // A receiver whose first flag failed never had the deviation: it gets no closing either.
-        if (!outbox.firstFlagFailed(deviation.id(), deviation.counterpartyId())) {
-            outbox.queue(deviation.id(), deviation.participantId(), deviation.counterpartyId(),
-                    flags.flag(report, deviation.participantId(), deviation.counterpartyId(), transactionId));
+        if (!outbox.firstFlagFailed(deviation.getId(), counterparty)) {
+            outbox.queue(deviation.getId(), participant, counterparty,
+                    flags.flag(report, participant, counterparty, transactionId));
         }
-        if (deviation.escalatedAt() != null && !outbox.firstFlagFailed(deviation.id(), caseManagement)) {
-            outbox.queue(deviation.id(), deviation.participantId(), caseManagement,
-                    flags.flag(report, deviation.participantId(), caseManagement, transactionId));
+        if (deviation.getEscalatedAt() != null && !outbox.firstFlagFailed(deviation.getId(), caseManagement)) {
+            outbox.queue(deviation.getId(), participant, caseManagement,
+                    flags.flag(report, participant, caseManagement, transactionId));
         }
-        log.info("Deviation {} closed, {}: referral {}, step {}", deviation.id(),
+        log.info("Deviation {} closed, {}: referral {}, step {}", deviation.getId(),
                 completed ? "step completed" : "referral ended", step.referralId(), step.actionId());
         return true;
     }

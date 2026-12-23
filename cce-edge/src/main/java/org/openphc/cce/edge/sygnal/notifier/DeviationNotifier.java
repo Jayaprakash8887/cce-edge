@@ -2,6 +2,7 @@ package org.openphc.cce.edge.sygnal.notifier;
 
 import java.util.UUID;
 import org.openphc.cce.edge.config.EdgeProperties;
+import org.openphc.cce.edge.sygnal.deviation.SygnalDeviation;
 import org.openphc.cce.edge.sygnal.deviation.SygnalDeviationRepository;
 import org.openphc.cce.edge.util.ExceptionMessages;
 import org.slf4j.Logger;
@@ -69,7 +70,7 @@ public class DeviationNotifier implements SchedulingConfigurer {
             handled++;
         }
         int closed = 0;
-        for (UUID id : deviations.openIds()) {
+        for (UUID id : deviations.findIdsByReporterStatus(SygnalDeviation.ReporterStatus.OPEN)) {
             if (Boolean.TRUE.equals(transaction.execute(s -> closing.closeIfDone(id)))) {
                 closed++;
             }

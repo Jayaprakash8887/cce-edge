@@ -123,18 +123,18 @@ class OutboxSenderIT extends PostgresIT {
 
         assertThat(sender.sendDue()).isEqualTo(1);
 
-        OutboxRow sent = outbox.find(row).orElseThrow();
-        assertThat(sent.status()).isEqualTo(Status.SENT);
-        assertThat(sent.failureReason()).isNull();
-        assertThat(sent.attempts()).isEqualTo(1);
-        assertThat(sent.lastStatusCode()).isEqualTo(200);
-        assertThat(sent.sentAt()).isNotNull();
-        assertThat(sent.payload().path("context").path("receiverUri").asString())
+        OutboxRow sent = outbox.findById(row).orElseThrow();
+        assertThat(sent.getStatus()).isEqualTo(Status.SENT);
+        assertThat(sent.getFailureReason()).isNull();
+        assertThat(sent.getAttempts()).isEqualTo(1);
+        assertThat(sent.getLastStatusCode()).isEqualTo(200);
+        assertThat(sent.getSentAt()).isNotNull();
+        assertThat(sent.getPayload().path("context").path("receiverUri").asString())
                 .isEqualTo("https://b.example.org/sygnal/receiver");
 
         assertThat(RECEIVED).singleElement().satisfies(received -> {
             assertThat(received.path()).isEqualTo("/sygnal/caller/sygnal/deviation/flag");
-            assertThat(received.flag()).isEqualTo(sent.payload());
+            assertThat(received.flag()).isEqualTo(sent.getPayload());
             // Only the address was filled in.
             ((ObjectNode) queued.path("context")).put("receiverUri", "https://b.example.org/sygnal/receiver");
             assertThat(received.flag()).isEqualTo(queued);
@@ -152,10 +152,10 @@ class OutboxSenderIT extends PostgresIT {
         assertThat(sender.sendDue()).isEqualTo(2);
 
         for (UUID id : List.of(absent, revoked)) {
-            OutboxRow row = outbox.find(id).orElseThrow();
-            assertThat(row.status()).isEqualTo(Status.FAILED);
-            assertThat(row.failureReason()).isEqualTo(FailureReason.NOT_REGISTERED);
-            assertThat(row.lastStatusCode()).isNull();
+            OutboxRow row = outbox.findById(id).orElseThrow();
+            assertThat(row.getStatus()).isEqualTo(Status.FAILED);
+            assertThat(row.getFailureReason()).isEqualTo(FailureReason.NOT_REGISTERED);
+            assertThat(row.getLastStatusCode()).isNull();
         }
         assertThat(RECEIVED).isEmpty();
         assertThat(failed(FailureReason.NOT_REGISTERED)).isEqualTo(before + 2);
@@ -176,11 +176,11 @@ class OutboxSenderIT extends PostgresIT {
         makeDue(row);
         sender.sendDue();
 
-        OutboxRow refused = outbox.find(row).orElseThrow();
-        assertThat(refused.status()).isEqualTo(Status.FAILED);
-        assertThat(refused.failureReason()).isEqualTo(FailureReason.REFUSED);
-        assertThat(refused.lastStatusCode()).isEqualTo(status);
-        assertThat(refused.attempts()).isEqualTo(1);
+        OutboxRow refused = outbox.findById(row).orElseThrow();
+        assertThat(refused.getStatus()).isEqualTo(Status.FAILED);
+        assertThat(refused.getFailureReason()).isEqualTo(FailureReason.REFUSED);
+        assertThat(refused.getLastStatusCode()).isEqualTo(status);
+        assertThat(refused.getAttempts()).isEqualTo(1);
         assertThat(RECEIVED).hasSize(1);
         assertThat(failed(FailureReason.REFUSED)).isEqualTo(before + 1);
     }
@@ -197,10 +197,10 @@ class OutboxSenderIT extends PostgresIT {
         UUID row = outbox.queue(deviation, "hmis-a.example.org", PROVIDER, flag(deviation, PROVIDER, "OPEN"));
 
         sender.sendDue();
-        OutboxRow first = outbox.find(row).orElseThrow();
-        assertThat(first.status()).isEqualTo(Status.PENDING);
-        assertThat(first.attempts()).isEqualTo(1);
-        assertThat(first.lastStatusCode()).isEqualTo(status);
+        OutboxRow first = outbox.findById(row).orElseThrow();
+        assertThat(first.getStatus()).isEqualTo(Status.PENDING);
+        assertThat(first.getAttempts()).isEqualTo(1);
+        assertThat(first.getLastStatusCode()).isEqualTo(status);
         assertThat(waitAfter(first)).isBetween(Duration.ofMillis(1500), Duration.ofMillis(2500));
 
         // Not due yet: nothing is sent.
@@ -210,7 +210,7 @@ class OutboxSenderIT extends PostgresIT {
         makeDue(row);
         sender.sendDue();
 
-        assertThat(outbox.find(row).orElseThrow().status()).isEqualTo(Status.SENT);
+        assertThat(outbox.findById(row).orElseThrow().getStatus()).isEqualTo(Status.SENT);
         assertThat(RECEIVED).hasSize(2);
         assertThat(RECEIVED.get(1).flag().path("context").path("messageId"))
                 .isEqualTo(RECEIVED.get(0).flag().path("context").path("messageId"));
@@ -223,9 +223,9 @@ class OutboxSenderIT extends PostgresIT {
 
         REGISTRY_ANSWER.set(new Answer(503, "", 0));
         sender.sendDue();
-        OutboxRow afterRegistry = outbox.find(row).orElseThrow();
-        assertThat(afterRegistry.status()).isEqualTo(Status.PENDING);
-        assertThat(afterRegistry.lastStatusCode()).isNull();
+        OutboxRow afterRegistry = outbox.findById(row).orElseThrow();
+        assertThat(afterRegistry.getStatus()).isEqualTo(Status.PENDING);
+        assertThat(afterRegistry.getLastStatusCode()).isNull();
         assertThat(RECEIVED).isEmpty();
 
         // ONIX's answer takes longer than the edge waits (callTimeout, PT10S, is too long for a
@@ -234,10 +234,10 @@ class OutboxSenderIT extends PostgresIT {
         ONIX_ANSWER.set(flag -> null);
         makeDue(row);
         sender.sendDue();
-        OutboxRow afterOnix = outbox.find(row).orElseThrow();
-        assertThat(afterOnix.status()).isEqualTo(Status.PENDING);
-        assertThat(afterOnix.attempts()).isEqualTo(2);
-        assertThat(afterOnix.lastStatusCode()).isNull();
+        OutboxRow afterOnix = outbox.findById(row).orElseThrow();
+        assertThat(afterOnix.getStatus()).isEqualTo(Status.PENDING);
+        assertThat(afterOnix.getAttempts()).isEqualTo(2);
+        assertThat(afterOnix.getLastStatusCode()).isNull();
         assertThat(waitAfter(afterOnix)).isBetween(Duration.ofMillis(3500), Duration.ofMillis(4500));
     }
 
@@ -255,11 +255,11 @@ class OutboxSenderIT extends PostgresIT {
         makeDue(row);
         sender.sendDue();
 
-        OutboxRow gaveUp = outbox.find(row).orElseThrow();
-        assertThat(gaveUp.status()).isEqualTo(Status.FAILED);
-        assertThat(gaveUp.failureReason()).isEqualTo(FailureReason.GAVE_UP);
-        assertThat(gaveUp.attempts()).isEqualTo(MAX_ATTEMPTS);
-        assertThat(gaveUp.lastStatusCode()).isEqualTo(503);
+        OutboxRow gaveUp = outbox.findById(row).orElseThrow();
+        assertThat(gaveUp.getStatus()).isEqualTo(Status.FAILED);
+        assertThat(gaveUp.getFailureReason()).isEqualTo(FailureReason.GAVE_UP);
+        assertThat(gaveUp.getAttempts()).isEqualTo(MAX_ATTEMPTS);
+        assertThat(gaveUp.getLastStatusCode()).isEqualTo(503);
         assertThat(RECEIVED).hasSize(MAX_ATTEMPTS);
         assertThat(failed(FailureReason.GAVE_UP)).isEqualTo(before + 1);
     }
@@ -286,9 +286,9 @@ class OutboxSenderIT extends PostgresIT {
         UUID closing = outbox.queue(deviation, "hmis-a.example.org", PROVIDER, flag(deviation, PROVIDER, "CLOSED"));
 
         assertThat(sender.sendDue()).isEqualTo(2);
-        assertThat(outbox.find(open).orElseThrow().status()).isEqualTo(Status.PENDING);
-        assertThat(outbox.find(toCentre).orElseThrow().status()).isEqualTo(Status.SENT);
-        assertThat(outbox.find(closing).orElseThrow().attempts()).isZero();
+        assertThat(outbox.findById(open).orElseThrow().getStatus()).isEqualTo(Status.PENDING);
+        assertThat(outbox.findById(toCentre).orElseThrow().getStatus()).isEqualTo(Status.SENT);
+        assertThat(outbox.findById(closing).orElseThrow().getAttempts()).isZero();
         assertThat(meters.get("cce.edge.outbox.pending").gauge().value()).isEqualTo(2);
 
         ONIX_ANSWER.set(flag -> new Answer(200, ACK, 0));
@@ -298,7 +298,7 @@ class OutboxSenderIT extends PostgresIT {
         assertThat(RECEIVED).extracting(r -> r.flag().path("context").path("receiverId").asString() + " "
                         + r.flag().path("message").path("reporterStatus").asString())
                 .containsExactly(PROVIDER + " OPEN", CENTRE + " OPEN", PROVIDER + " OPEN", PROVIDER + " CLOSED");
-        assertThat(outbox.find(closing).orElseThrow().status()).isEqualTo(Status.SENT);
+        assertThat(outbox.findById(closing).orElseThrow().getStatus()).isEqualTo(Status.SENT);
     }
 
     /** N-5: two edges on one database. Each flag is sent once. */
@@ -415,7 +415,7 @@ class OutboxSenderIT extends PostgresIT {
     /** How long after its last attempt a row waits. */
     private Duration waitAfter(OutboxRow row) {
         OffsetDateTime now = jdbc.sql("SELECT now()").query(OffsetDateTime.class).single();
-        return Duration.between(now, row.nextAttemptAt());
+        return Duration.between(now, row.getNextAttemptAt());
     }
 
     private double failed(FailureReason reason) {
